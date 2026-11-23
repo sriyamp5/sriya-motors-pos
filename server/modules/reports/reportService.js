@@ -314,6 +314,110 @@ export async function getStockValuation() {
   };
 }
 
+/* ---------------------------------------------------- Supplier payments --- */
+
+/** SQL for the first day of the week (Monday) or month that a date falls in. */
+const PERIOD_START = {
+  week: (col) => `DATE_SUB(${col}, INTERVAL WEEKDAY(${col}) DAY)`,
+  month: (col) => `DATE_FORMAT(${col}, '%Y-%m-01')`,
+};
+
+/**
+ * What the shop owes and pays its suppliers.
+ *   "To pay"  = amount to pay entered on deliveries received in the period
+ *   "Paid"    = payments made in the period (by payment date, so a delivery
+ *               paid off in parts shows each part in the week/month it was paid)
+ *   "Balance" = still to pay today, over all deliveries (not limited to the period)
+ * Deliveries without an amount to pay are counted as "not tracked".
+ */
+export async function getSupplierPayments({ from, to, groupBy }) {
+  const purchasePeriod = PERIOD_START[groupBy]('p.purchase_date');
+  const paymentPeriod = PERIOD_START[groupBy]('sp.payment_date');
+
+  const received = await query(
+    `SELECT ${purchasePeriod} AS period, COUNT(*) AS grn_count, SUM(p.payable_amount IS NULL) AS untracked_count,
+            COALESCE(SUM(p.total_amount), 0) AS goods_value, COALESCE(SUM(p.payable_amount), 0) AS to_pay
+       FROM purchases p
+      WHERE p.purchase_date BETWEEN ? AND ?
+      GROUP BY period`,
+    [from, to],
+  );
+  const paid = await query(
+    `SELECT ${paymentPeriod} AS period, COUNT(*) AS payment_count, SUM(sp.amount) AS paid
+       FROM supplier_payments sp
+      WHERE sp.payment_date BETWEEN ? AND ?
+      GROUP BY period`,
+    [from, to],
+  );
+
+  const periods = new Map();
+  const periodRow = (period) => {
+    if (!periods.has(period)) {
+      periods.set(period, {
+        period,
+        grnCount: 0,
+        untrackedCount: 0,
+        goodsValue: 0,
+        toPay: 0,
+        paid: 0,
+        paymentCount: 0,
+      });
+    }
+    return periods.get(period);
+  };
+  for (const r of received) {
+    Object.assign(periodRow(r.period), {
+      grnCount: r.grn_count,
+      untrackedCount: Number(r.untracked_count),
+      goodsValue: r.goods_value,
+      toPay: r.to_pay,
+    });
+  }
+  for (const r of paid) Object.assign(periodRow(r.period), { paid: r.paid, paymentCount: r.payment_count });
+  const rows = [...periods.values()]
+    .sort((a, b) => b.period.localeCompare(a.period))
+    .map((r) => ({ ...r, difference: subtract(r.toPay, r.paid) }));
+
+  const suppliers = await query(
+    `SELECT s.id, s.name AS supplier_name,
+            COALESCE(rec.grn_count, 0) AS grn_count,
+            COALESCE(rec.to_pay, 0) AS to_pay,
+            COALESCE(pay.paid, 0) AS paid,
+            COALESCE(bal.balance, 0) AS balance,
+            COALESCE(bal.open_count, 0) AS open_count
+       FROM suppliers s
+       LEFT JOIN (SELECT supplier_id, COUNT(*) AS grn_count, SUM(payable_amount) AS to_pay
+                    FROM purchases WHERE purchase_date BETWEEN ? AND ? GROUP BY supplier_id) rec
+              ON rec.supplier_id = s.id
+       LEFT JOIN (SELECT supplier_id, SUM(amount) AS paid
+                    FROM supplier_payments WHERE payment_date BETWEEN ? AND ? GROUP BY supplier_id) pay
+              ON pay.supplier_id = s.id
+       LEFT JOIN (SELECT supplier_id, SUM(payable_amount - paid_amount) AS balance, COUNT(*) AS open_count
+                    FROM purchases WHERE payable_amount > paid_amount GROUP BY supplier_id) bal
+              ON bal.supplier_id = s.id
+      WHERE rec.supplier_id IS NOT NULL OR pay.supplier_id IS NOT NULL OR bal.supplier_id IS NOT NULL
+      ORDER BY balance DESC, s.name`,
+    [from, to, from, to],
+  );
+
+  const sum = (list, key) => fromCents(list.reduce((acc, r) => acc + toCents(r[key]), 0));
+  const bySupplier = camelizeAll(suppliers);
+  return {
+    groupBy,
+    rows,
+    bySupplier,
+    totals: {
+      grnCount: rows.reduce((acc, r) => acc + r.grnCount, 0),
+      untrackedCount: rows.reduce((acc, r) => acc + r.untrackedCount, 0),
+      goodsValue: sum(rows, 'goodsValue'),
+      toPay: sum(rows, 'toPay'),
+      paid: sum(rows, 'paid'),
+      balanceNow: sum(bySupplier, 'balance'),
+      openCount: bySupplier.reduce((acc, r) => acc + r.openCount, 0),
+    },
+  };
+}
+
 /** Units sold minus units returned per product since the given time. */
 const NET_SOLD_SINCE = `
   SELECT si.product_id, SUM(si.quantity - si.returned_qty) AS qty

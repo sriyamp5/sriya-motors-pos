@@ -51,6 +51,18 @@ reportRoutes.get('/non-moving', adminOnly, async (req, res) => {
   res.json(await reportService.getNonMovingStock(parse(nonMovingSchema, req.query)));
 });
 
+const supplierPaymentsSchema = z
+  .object({
+    from: isoDate('From date'),
+    to: isoDate('To date'),
+    groupBy: z.enum(['week', 'month']).default('month'),
+  })
+  .refine((r) => r.from <= r.to, { path: ['to'], message: 'To date must be after from date' });
+
+reportRoutes.get('/supplier-payments', adminOnly, async (req, res) => {
+  res.json(await reportService.getSupplierPayments(parse(supplierPaymentsSchema, req.query)));
+});
+
 reportRoutes.get('/stock-valuation', adminOnly, async (_req, res) => {
   res.json(await reportService.getStockValuation());
 });

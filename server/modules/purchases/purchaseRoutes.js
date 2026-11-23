@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { parse, parseId } from '../../core/validation.js';
-import { listQuerySchema, createPurchaseSchema } from '../../../shared/schemas/index.js';
+import { listQuerySchema, createPurchaseSchema, supplierPaymentSchema } from '../../../shared/schemas/index.js';
 import * as purchaseService from './purchaseService.js';
 
 const dateParam = z
@@ -23,6 +23,11 @@ purchaseRoutes.get('/', async (req, res) => {
 
 purchaseRoutes.get('/:id', async (req, res) => {
   res.json(await purchaseService.getPurchase(parseId(req.params.id)));
+});
+
+purchaseRoutes.post('/:id/payments', async (req, res) => {
+  const data = parse(supplierPaymentSchema, req.body);
+  res.status(201).json(await purchaseService.addSupplierPayment(req.user, parseId(req.params.id), data));
 });
 
 purchaseRoutes.post('/', async (req, res) => {

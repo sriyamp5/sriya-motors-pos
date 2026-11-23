@@ -41,7 +41,8 @@ export async function listPurchases({ search, page, pageSize, from, to, supplier
     params,
   );
   const rows = await query(
-    `SELECT p.id, p.grn_no, p.supplier_invoice_no, p.purchase_date, p.total_amount, p.notes, p.created_at,
+    `SELECT p.id, p.grn_no, p.supplier_invoice_no, p.purchase_date, p.total_amount, p.payable_amount, p.paid_amount,
+            p.notes, p.created_at,
             s.name AS supplier_name, u.full_name AS created_by_name,
             (SELECT COUNT(*) FROM purchase_items i WHERE i.purchase_id = p.id) AS item_count
        FROM purchases p
@@ -52,7 +53,19 @@ export async function listPurchases({ search, page, pageSize, from, to, supplier
       LIMIT ? OFFSET ?`,
     [...params, pageSize, offsetOf(page, pageSize)],
   );
-  return paginated(rows, total, page, pageSize);
+  return paginated(rows.map(withBalance), total, page, pageSize);
+}
+
+/**
+ * Adds "balance" (still to pay) to a GRN row. NULL when no amount to pay
+ * was entered, so "not tracked" is never shown as "fully paid".
+ */
+function withBalance(row) {
+  const balance =
+    row.payable_amount === null || row.payable_amount === undefined
+      ? null
+      : fromCents(Math.max(toCents(row.payable_amount) - toCents(row.paid_amount), 0));
+  return { ...row, balance };
 }
 
 export async function getPurchase(id) {
@@ -72,7 +85,58 @@ export async function getPurchase(id) {
       ORDER BY i.id`,
     [id],
   );
-  return { ...camelize(header), items: camelizeAll(items) };
+  const payments = await query(
+    `SELECT sp.id, sp.amount, sp.payment_date, sp.note, sp.created_at, u.full_name AS created_by_name
+       FROM supplier_payments sp JOIN users u ON u.id = sp.created_by
+      WHERE sp.purchase_id = ?
+      ORDER BY sp.payment_date, sp.id`,
+    [id],
+  );
+  return { ...camelize(withBalance(header)), items: camelizeAll(items), payments: camelizeAll(payments) };
+}
+
+/**
+ * Records a payment to the supplier for a GRN (e.g. the balance paid a week
+ * later). If the GRN has no amount to pay yet, it can be set with the payment.
+ */
+export async function addSupplierPayment(actor, purchaseId, { amount, paymentDate, note, payableAmount }) {
+  await transaction(async (tx) => {
+    const grn = await tx.queryOne(
+      'SELECT id, grn_no, supplier_id, payable_amount, paid_amount FROM purchases WHERE id = ? FOR UPDATE',
+      [purchaseId],
+    );
+    if (!grn) throw notFound('Goods received note');
+
+    const payable = grn.payable_amount ?? payableAmount;
+    const paidCents = toCents(grn.paid_amount) + toCents(amount);
+    if (payable !== null && payable !== undefined && paidCents > toCents(payable)) {
+      const left = fromCents(Math.max(toCents(payable) - toCents(grn.paid_amount), 0));
+      throw badRequest(`This is more than the balance to pay (Rs. ${left.toFixed(2)}).`);
+    }
+
+    await tx.query(
+      `INSERT INTO supplier_payments (purchase_id, supplier_id, amount, payment_date, note, created_by)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [purchaseId, grn.supplier_id, amount, paymentDate, note, actor.id],
+    );
+    await tx.query('UPDATE purchases SET paid_amount = ?, payable_amount = ? WHERE id = ?', [
+      fromCents(paidCents),
+      payable ?? null,
+      purchaseId,
+    ]);
+    await recordAudit(
+      {
+        userId: actor.id,
+        action: 'SUPPLIER_PAYMENT',
+        entityType: 'purchase',
+        entityId: purchaseId,
+        summary: `Paid Rs. ${Number(amount).toFixed(2)} to the supplier for ${grn.grn_no}`,
+        details: { amount, paymentDate, payableAmount: payable ?? null },
+      },
+      tx,
+    );
+  });
+  return getPurchase(purchaseId);
 }
 
 export async function createPurchase(actor, data) {
@@ -86,14 +150,33 @@ export async function createPurchase(actor, data) {
     if (!supplier) throw notFound('Supplier');
 
     const totalCents = data.items.reduce((sum, i) => sum + toCents(i.unitCost) * i.quantity, 0);
+    const paidNow = data.paidAmount ?? 0;
     const header = await tx.query(
-      `INSERT INTO purchases (supplier_id, supplier_invoice_no, purchase_date, total_amount, notes, created_by)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [data.supplierId, data.supplierInvoiceNo, data.purchaseDate, fromCents(totalCents), data.notes, actor.id],
+      `INSERT INTO purchases (supplier_id, supplier_invoice_no, purchase_date, total_amount, payable_amount, paid_amount,
+                              notes, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        data.supplierId,
+        data.supplierInvoiceNo,
+        data.purchaseDate,
+        fromCents(totalCents),
+        data.payableAmount ?? null,
+        paidNow,
+        data.notes,
+        actor.id,
+      ],
     );
     const id = header.insertId;
     const grnNo = documentNumber('GRN', id);
     await tx.query('UPDATE purchases SET grn_no = ? WHERE id = ?', [grnNo, id]);
+    if (paidNow > 0) {
+      // The amount paid on delivery is the first payment, dated the received date.
+      await tx.query(
+        `INSERT INTO supplier_payments (purchase_id, supplier_id, amount, payment_date, note, created_by)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [id, data.supplierId, paidNow, data.purchaseDate, 'Paid on delivery', actor.id],
+      );
+    }
 
     for (const item of data.items) {
       const { product } = await applyStockChange(tx, {
@@ -135,7 +218,12 @@ export async function createPurchase(actor, data) {
         entityType: 'purchase',
         entityId: id,
         summary: `Received ${data.items.length} item(s) from ${supplier.name} (${grnNo})`,
-        details: { total: fromCents(totalCents), supplierInvoiceNo: data.supplierInvoiceNo },
+        details: {
+          total: fromCents(totalCents),
+          supplierInvoiceNo: data.supplierInvoiceNo,
+          payableAmount: data.payableAmount ?? null,
+          paidAmount: paidNow,
+        },
       },
       tx,
     );

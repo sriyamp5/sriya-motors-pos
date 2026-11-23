@@ -513,6 +513,142 @@ function NonMovingStock() {
   );
 }
 
+const periodLabel = (period, groupBy) =>
+  groupBy === 'month'
+    ? new Date(`${period}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+    : `Week of ${formatDate(period)}`;
+
+function SupplierPayments({ range }) {
+  const [groupBy, setGroupBy] = useState('month');
+  const { data, loading, error, reload } = useApi('/reports/supplier-payments', { ...range, groupBy });
+  const t = data?.totals;
+  return (
+    <div className="stack">
+      <div className="row-wrap">
+        <span className="muted">Show by</span>
+        <div className="segmented">
+          {[
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' },
+          ].map((o) => (
+            <button key={o.value} className={groupBy === o.value ? 'active' : ''} onClick={() => setGroupBy(o.value)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {t && (
+        <div className="grid-3">
+          <StatCard
+            icon={Receipt}
+            label="To pay for deliveries in this period"
+            value={formatMoney(t.toPay)}
+            sub={`${t.grnCount} deliveries${t.untrackedCount ? ` · ${t.untrackedCount} without an amount to pay` : ''}`}
+          />
+          <StatCard icon={Wallet} tone="success" label="Paid in this period" value={formatMoney(t.paid)} />
+          <StatCard
+            icon={Wallet}
+            tone="danger"
+            label="Still to pay today"
+            value={formatMoney(t.balanceNow)}
+            sub={`${t.openCount} unpaid deliveries, all dates`}
+          />
+        </div>
+      )}
+      <p className="small muted">
+        &quot;To pay&quot; counts the amount to pay entered on deliveries received in each period. &quot;Paid&quot;
+        counts payments by the date they were made, including balances paid later. Record a payment by opening a
+        delivery under Receive stock.
+      </p>
+      <ReportTable
+        rows={data?.rows?.map((r) => ({ ...r, id: r.period }))}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        csvName={`supplier-payments-by-${groupBy}-${range.from}-to-${range.to}.csv`}
+        csvColumns={[
+          { header: groupBy === 'month' ? 'Month' : 'Week starting', value: (r) => r.period },
+          { header: 'Deliveries', value: (r) => r.grnCount },
+          { header: 'Items value', value: (r) => r.goodsValue },
+          { header: 'To pay', value: (r) => r.toPay },
+          { header: 'Paid', value: (r) => r.paid },
+          { header: 'To pay minus paid', value: (r) => r.difference },
+        ]}
+        columns={[
+          {
+            key: 'period',
+            header: groupBy === 'month' ? 'Month' : 'Week',
+            render: (r) => periodLabel(r.period, groupBy),
+          },
+          {
+            key: 'grnCount',
+            header: 'Deliveries',
+            align: 'right',
+            render: (r) => <span className="num">{r.grnCount}</span>,
+          },
+          { key: 'goodsValue', header: 'Items value', ...moneyCell('goodsValue', 'muted') },
+          { key: 'toPay', header: 'To pay', ...moneyCell('toPay', 'strong') },
+          { key: 'paid', header: 'Paid', ...moneyCell('paid', 'strong text-success') },
+          { key: 'difference', header: 'To pay − paid', ...moneyCell('difference') },
+        ]}
+        footer={
+          t && (
+            <tr>
+              <td>Total</td>
+              <td className="text-right num">{t.grnCount}</td>
+              <td className="text-right num">{m(t.goodsValue)}</td>
+              <td className="text-right num">{m(t.toPay)}</td>
+              <td className="text-right num">{m(t.paid)}</td>
+              <td className="text-right num">{m(t.toPay - t.paid)}</td>
+            </tr>
+          )
+        }
+      />
+      <h3 style={{ margin: '8px 0 0' }}>By supplier</h3>
+      <ReportTable
+        rows={data?.bySupplier}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        emptyTitle="No supplier deliveries or payments"
+        csvName={`supplier-balances-${range.from}-to-${range.to}.csv`}
+        csvColumns={[
+          { header: 'Supplier', value: (r) => r.supplierName },
+          { header: 'Deliveries in period', value: (r) => r.grnCount },
+          { header: 'To pay (period)', value: (r) => r.toPay },
+          { header: 'Paid (period)', value: (r) => r.paid },
+          { header: 'Still to pay today', value: (r) => r.balance },
+          { header: 'Unpaid deliveries', value: (r) => r.openCount },
+        ]}
+        columns={[
+          { key: 'supplier', header: 'Supplier', render: (r) => <span className="strong">{r.supplierName}</span> },
+          {
+            key: 'grnCount',
+            header: 'Deliveries',
+            align: 'right',
+            render: (r) => <span className="num">{r.grnCount}</span>,
+          },
+          { key: 'toPay', header: 'To pay', ...moneyCell('toPay') },
+          { key: 'paid', header: 'Paid', ...moneyCell('paid', 'text-success') },
+          {
+            key: 'balance',
+            header: 'Still to pay today',
+            align: 'right',
+            render: (r) =>
+              r.balance > 0 ? (
+                <span className="num strong text-danger">
+                  {m(r.balance)} <span className="small muted">({r.openCount})</span>
+                </span>
+              ) : (
+                <Badge tone="success">Paid up</Badge>
+              ),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
 const TABS = [
   { value: 'sales', label: 'Sales & profit', icon: Receipt },
   { value: 'items', label: 'Profit by item', icon: TrendingUp },
@@ -521,6 +657,7 @@ const TABS = [
   { value: 'stock', label: 'Stock value', icon: Boxes },
   { value: 'reorder', label: 'Reorder list', icon: ShoppingCart },
   { value: 'nonMoving', label: 'Not selling', icon: PackageX },
+  { value: 'supplierPay', label: 'Supplier payments', icon: Wallet },
 ];
 
 /** Tabs that show current stock rather than a date range. */
@@ -580,6 +717,7 @@ export function ReportsPage() {
         {tab === 'stock' && <StockValuation />}
         {tab === 'reorder' && <ReorderList />}
         {tab === 'nonMoving' && <NonMovingStock />}
+        {tab === 'supplierPay' && <SupplierPayments range={range} />}
       </div>
     </div>
   );

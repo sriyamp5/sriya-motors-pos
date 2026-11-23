@@ -212,6 +212,91 @@ test('goods received increase stock and update prices', async () => {
   assert.equal(product.data.stockQty, 15);
   assert.equal(product.data.costPrice, 1100);
   assert.equal(product.data.sellingPrice, 1650);
+  assert.equal(grn.data.payableAmount, null, 'amount to pay is optional');
+  assert.equal(grn.data.balance, null);
+});
+
+test('supplier payments: amount to pay, paid now, later payments and the report', async () => {
+  // Its own item, so the stock counts checked by the other tests stay the same.
+  const categories = await api('GET', '/categories/options', { token: adminToken });
+  const item = await api('POST', '/products', {
+    token: adminToken,
+    body: {
+      name: 'Supplier Payment Test Filter',
+      categoryId: categories.data[0].id,
+      partType: 'AFTERMARKET',
+      unit: 'PCS',
+      costPrice: 1000,
+      sellingPrice: 1500,
+      openingStock: 0,
+      reorderLevel: 0,
+    },
+  });
+  assert.equal(item.status, 201, JSON.stringify(item.data));
+  const grnBody = (extra) => ({
+    supplierId,
+    purchaseDate: today(),
+    items: [{ productId: item.data.id, quantity: 1, unitCost: 1100, sellingPrice: '' }],
+    ...extra,
+  });
+
+  const tooMuch = await api('POST', '/purchases', {
+    token: adminToken,
+    body: grnBody({ payableAmount: 1000, paidAmount: 1500 }),
+  });
+  assert.equal(tooMuch.status, 422);
+  assert.ok(tooMuch.data.error.details.fields.paidAmount);
+
+  const grn = await api('POST', '/purchases', {
+    token: adminToken,
+    body: grnBody({ payableAmount: '1050', paidAmount: '400' }),
+  });
+  assert.equal(grn.status, 201, JSON.stringify(grn.data));
+  assert.equal(grn.data.payableAmount, 1050);
+  assert.equal(grn.data.paidAmount, 400);
+  assert.equal(grn.data.balance, 650);
+  assert.equal(grn.data.payments.length, 1);
+
+  const over = await api('POST', `/purchases/${grn.data.id}/payments`, {
+    token: adminToken,
+    body: { amount: 700, paymentDate: today() },
+  });
+  assert.equal(over.status, 400, 'cannot pay more than the balance');
+
+  const rest = await api('POST', `/purchases/${grn.data.id}/payments`, {
+    token: adminToken,
+    body: { amount: 650, paymentDate: today(), note: 'Cheque 123' },
+  });
+  assert.equal(rest.status, 201, JSON.stringify(rest.data));
+  assert.equal(rest.data.balance, 0);
+  assert.equal(rest.data.payments.length, 2);
+
+  // A delivery saved without an amount to pay can get one with its first payment.
+  const later = await api('POST', '/purchases', { token: adminToken, body: grnBody({}) });
+  const set = await api('POST', `/purchases/${later.data.id}/payments`, {
+    token: adminToken,
+    body: { amount: 300, paymentDate: today(), payableAmount: 1100 },
+  });
+  assert.equal(set.status, 201, JSON.stringify(set.data));
+  assert.equal(set.data.balance, 800);
+
+  for (const groupBy of ['week', 'month']) {
+    const report = await api('GET', `/reports/supplier-payments?from=${today()}&to=${today()}&groupBy=${groupBy}`, {
+      token: adminToken,
+    });
+    assert.equal(report.status, 200, JSON.stringify(report.data));
+    assert.equal(report.data.totals.toPay, 2150);
+    assert.equal(report.data.totals.paid, 1350);
+    assert.equal(report.data.totals.balanceNow, 800);
+    assert.equal(report.data.rows.length, 1);
+    const supplierRow = report.data.bySupplier.find((r) => r.id === supplierId);
+    assert.equal(supplierRow.balance, 800);
+    assert.equal(supplierRow.openCount, 1);
+  }
+  const cashier = await api('GET', `/reports/supplier-payments?from=${today()}&to=${today()}`, {
+    token: cashierToken,
+  });
+  assert.equal(cashier.status, 403);
 });
 
 let saleId;

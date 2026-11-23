@@ -29,7 +29,14 @@ export function NewPurchasePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [suppliers] = useOptions('/suppliers');
-  const [header, setHeader] = useState({ supplierId: '', supplierInvoiceNo: '', purchaseDate: todayIso(), notes: '' });
+  const [header, setHeader] = useState({
+    supplierId: '',
+    supplierInvoiceNo: '',
+    purchaseDate: todayIso(),
+    notes: '',
+    payableAmount: '',
+    paidAmount: '',
+  });
   const [lines, setLines] = useState([]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -69,6 +76,8 @@ export function NewPurchasePage() {
   const updateLine = (index, patch) => setLines((list) => list.map((l, i) => (i === index ? { ...l, ...patch } : l)));
 
   const totalCents = lines.reduce((sum, l) => sum + toCents(l.unitCost) * (Number(l.quantity) || 0), 0);
+  const balanceCents =
+    header.payableAmount !== '' ? Math.max(toCents(header.payableAmount) - toCents(header.paidAmount || 0), 0) : null;
 
   const save = async () => {
     const payload = {
@@ -151,6 +160,32 @@ export function NewPurchasePage() {
             rows={1}
             value={header.notes}
             onChange={(e) => setHeader({ ...header, notes: e.target.value })}
+          />
+          <TextInput
+            label="Amount to pay supplier"
+            inputMode="decimal"
+            placeholder="Optional"
+            value={header.payableAmount}
+            onChange={(e) => setHeader({ ...header, payableAmount: numeric(e.target.value) })}
+            error={errors.payableAmount}
+            hint={
+              totalCents > 0 && header.payableAmount === ''
+                ? `Items total ${formatMoney(fromCents(totalCents))}`
+                : 'The supplier invoice amount'
+            }
+          />
+          <TextInput
+            label="Paid now"
+            inputMode="decimal"
+            placeholder="Optional"
+            value={header.paidAmount}
+            onChange={(e) => setHeader({ ...header, paidAmount: numeric(e.target.value) })}
+            error={errors.paidAmount}
+            hint={
+              balanceCents !== null
+                ? `Balance to pay later: ${formatMoney(fromCents(balanceCents))}`
+                : 'Pay the rest later from the delivery details'
+            }
           />
         </div>
       </Card>

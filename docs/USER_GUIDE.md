@@ -66,6 +66,7 @@ The refund is calculated automatically, including any discounts on the original 
 | Sales, profit, price changes, staff, stock value | Reports |
 | What to order, and from which supplier | Reports → Reorder list |
 | Items that are not selling | Reports → Not selling |
+| Pay a supplier, see what is still owed | Receive stock → click a delivery; Reports → Supplier payments |
 | Count cash at closing time | Day end |
 | Add cashiers or admins, reset passwords, deactivate staff | Users |
 | Who did what | Activity log |
@@ -85,6 +86,22 @@ Each item has a **Low stock alert at** level. The red number next to **Items** i
 
 **Reports → Not selling** lists items in stock that have had no sale in the last 30, 60, 90, 180 or 365 days. The items holding the most money come first. It shows the rack, the units in stock, the money held at buying price and the date of the last sale. Items added during the period are left out until the period has passed. Use it to decide what to discount, return to the supplier or stop ordering.
 
+### Paying suppliers
+
+Both fields are optional. When you receive stock you can enter:
+
+- **Amount to pay supplier**: the supplier's invoice amount.
+- **Paid now**: what you paid on delivery. The screen shows the balance left to pay.
+
+To pay the balance later, open **Receive stock**, click the delivery and use **Record payment** (amount, date and a note such as a cheque number). A delivery can be paid in several parts. If the amount to pay was not entered when the stock was received, you can enter it with the first payment. The **Supplier payment** column shows **Due** with the balance, **Paid**, or **—** when no amount to pay was entered.
+
+**Reports → Supplier payments** shows, per **week** or **month** in the chosen dates:
+
+- **To pay**: the amount to pay on deliveries received in that period.
+- **Paid**: the payments made in that period, counted on the day they were paid.
+
+It also shows **Still to pay today** for each supplier and in total, over all dates. Deliveries without an amount to pay are not counted.
+
 ### Your stock at a glance
 
 | Question | Where to look |
@@ -96,6 +113,7 @@ Each item has a **Low stock alert at** level. The red number next to **Items** i
 | What needs to be ordered? | Reports → Reorder list |
 | What is not selling? | Reports → Not selling |
 | How much money is held in stock? | Reports → Stock value |
+| How much have we paid suppliers, and how much is still owed? | Reports → Supplier payments |
 
 ## Updates
 

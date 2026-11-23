@@ -13,6 +13,7 @@ import {
   optionalText,
   requiredInteger,
   optionalInteger,
+  optionalNumber,
   requiredId,
   optionalId,
   money,
@@ -192,24 +193,48 @@ export const stockAdjustmentSchema = z.object({
 
 /* ----------------------------------------------------------- Purchases --- */
 
-export const createPurchaseSchema = z.object({
-  supplierId: requiredId('Supplier'),
-  supplierInvoiceNo: optionalText('Supplier invoice number', 60),
-  purchaseDate: isoDate('Received date'),
-  notes: optionalText('Notes', 500),
-  items: z
-    .array(
-      z.object({
-        productId: requiredId('Item'),
-        quantity: requiredInteger('Quantity', { min: 1, max: 1_000_000 }),
-        unitCost: money('Buying price'),
-        sellingPrice: z.preprocess(
-          (v) => (v === '' || v === undefined ? null : v === null ? null : Number(v)),
-          z.number().min(0.01, 'Selling price must be greater than 0').nullable(),
-        ),
-      }),
-    )
-    .min(1, 'Add at least one item'),
+/** Optional rupee amount (blank becomes NULL) with at most two decimals. */
+const optionalMoney = (label) =>
+  optionalNumber(label).refine(
+    (v) => v === null || Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+    `${label} can have at most 2 decimal places`,
+  );
+
+export const createPurchaseSchema = z
+  .object({
+    supplierId: requiredId('Supplier'),
+    supplierInvoiceNo: optionalText('Supplier invoice number', 60),
+    purchaseDate: isoDate('Received date'),
+    notes: optionalText('Notes', 500),
+    // Supplier payment tracking (both optional).
+    payableAmount: optionalMoney('Amount to pay').default(null),
+    paidAmount: optionalMoney('Paid now').default(null),
+    items: z
+      .array(
+        z.object({
+          productId: requiredId('Item'),
+          quantity: requiredInteger('Quantity', { min: 1, max: 1_000_000 }),
+          unitCost: money('Buying price'),
+          sellingPrice: z.preprocess(
+            (v) => (v === '' || v === undefined ? null : v === null ? null : Number(v)),
+            z.number().min(0.01, 'Selling price must be greater than 0').nullable(),
+          ),
+        }),
+      )
+      .min(1, 'Add at least one item'),
+  })
+  .refine((d) => d.paidAmount === null || d.payableAmount === null || d.paidAmount <= d.payableAmount, {
+    path: ['paidAmount'],
+    message: 'Paid now cannot be more than the amount to pay',
+  });
+
+/** A later payment to the supplier for a goods received note. */
+export const supplierPaymentSchema = z.object({
+  amount: money('Amount', { min: 0.01 }),
+  paymentDate: isoDate('Payment date'),
+  note: optionalText('Note', 255),
+  // Only used when the GRN has no amount to pay yet.
+  payableAmount: optionalMoney('Amount to pay').default(null),
 });
 
 /* --------------------------------------------------------------- Sales --- */
