@@ -137,3 +137,16 @@ export const ADJUSTMENT_REASONS = Object.freeze([
 ]);
 
 export const PASSWORD_MIN_LENGTH = 6;
+
+/** Barcode label sizes (width x height in mm) offered for the label printer. */
+export const LABEL_SIZES = Object.freeze({
+  '38x25': { width: 38, height: 25, label: '38 × 25 mm (most common)' },
+  '40x30': { width: 40, height: 30, label: '40 × 30 mm' },
+  '50x25': { width: 50, height: 25, label: '50 × 25 mm' },
+  '50x30': { width: 50, height: 30, label: '50 × 30 mm' },
+  '60x40': { width: 60, height: 40, label: '60 × 40 mm' },
+  '30x20': { width: 30, height: 20, label: '30 × 20 mm (small, short codes only)' },
+});
+
+/** Most labels that can be printed in one go. */
+export const MAX_LABELS_PER_PRINT = 500;

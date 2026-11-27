@@ -14,12 +14,16 @@ const SETTING_FIELDS = {
   receiptFooter: { key: 'receipt_footer', type: 'string' },
   receiptPrinter: { key: 'receipt_printer', type: 'string' },
   silentPrint: { key: 'silent_print', type: 'boolean' },
+  labelPrinter: { key: 'label_printer', type: 'string' },
+  labelSize: { key: 'label_size', type: 'string' },
+  labelColumns: { key: 'label_columns', type: 'number' },
+  labelSilentPrint: { key: 'label_silent_print', type: 'boolean' },
   allowBelowCostSale: { key: 'allow_below_cost_sale', type: 'boolean' },
   backupDir: { key: 'backup_dir', type: 'string' },
   backupKeepCount: { key: 'backup_keep_count', type: 'number' },
 };
 
-/** Settings that cashiers are allowed to read (needed for printing receipts). */
+/** Settings that cashiers are allowed to read (needed for printing receipts and labels). */
 const PUBLIC_FIELDS = [
   'shopName',
   'shopAddress',
@@ -28,6 +32,10 @@ const PUBLIC_FIELDS = [
   'receiptFooter',
   'receiptPrinter',
   'silentPrint',
+  'labelPrinter',
+  'labelSize',
+  'labelColumns',
+  'labelSilentPrint',
 ];
 
 function decode(type, raw) {

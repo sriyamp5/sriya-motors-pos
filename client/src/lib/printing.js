@@ -5,9 +5,13 @@
  *
  * @returns {Promise<{ success: boolean, reason?: string }>}
  */
-export async function printDocument(html, { printerName, silent } = {}) {
+export async function printDocument(html, { printerName, silent, pageSizeMm } = {}) {
   if (window.desktop?.print) {
-    return window.desktop.print({ html, printerName, silent });
+    // Electron takes the paper size in microns (used for label rolls; receipts use the driver's size).
+    const pageSize = pageSizeMm
+      ? { width: Math.round(pageSizeMm.width * 1000), height: Math.round(pageSizeMm.height * 1000) }
+      : undefined;
+    return window.desktop.print({ html, printerName, silent, pageSize });
   }
   return printWithFrame(html);
 }

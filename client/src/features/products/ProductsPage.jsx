@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Pencil, History, Package, Power, Trash2, MapPin } from 'lucide-react';
+import { Plus, Pencil, History, Package, Power, Trash2, MapPin, Barcode } from 'lucide-react';
 import { PART_TYPE_LABELS } from '@shared/constants.js';
 import { api } from '@/api/client.js';
 import { useApi } from '@/hooks/useApi.js';
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/index.js';
 import { ProductFormModal } from './ProductFormModal.jsx';
 import { ProductHistoryModal } from './ProductHistoryModal.jsx';
+import { PrintLabelsModal } from './PrintLabelsModal.jsx';
 
 const STOCK_FILTERS = [
   { value: '', label: 'All stock levels' },
@@ -56,6 +57,7 @@ export function ProductsPage() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
   const [history, setHistory] = useState(null);
+  const [labels, setLabels] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const debouncedSearch = useDebounce(search);
 
@@ -177,6 +179,14 @@ export function ProductsPage() {
       align: 'right',
       render: (p) => (
         <div className="actions" onClick={(e) => e.stopPropagation()}>
+          <Button
+            size="sm"
+            variant="ghost"
+            iconOnly
+            icon={Barcode}
+            title="Print barcode labels"
+            onClick={() => setLabels(p)}
+          />
           {isAdmin && (
             <>
               <Button
@@ -327,6 +337,8 @@ export function ProductsPage() {
           }}
         />
       )}
+
+      {labels && <PrintLabelsModal product={labels} onClose={() => setLabels(null)} />}
 
       <ConfirmDialog
         open={confirm?.type === 'active'}

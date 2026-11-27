@@ -12,6 +12,10 @@ const FALLBACK = {
   receiptFooter: '',
   receiptPrinter: '',
   silentPrint: false,
+  labelPrinter: '',
+  labelSize: '38x25',
+  labelColumns: 1,
+  labelSilentPrint: false,
 };
 
 /** Shop details needed on every screen (receipt header, printer). */

@@ -7,6 +7,7 @@ import {
   UNITS,
   VEHICLE_TYPES,
   PASSWORD_MIN_LENGTH,
+  LABEL_SIZES,
 } from '../constants.js';
 import {
   requiredText,
@@ -324,6 +325,10 @@ export const shopSettingsSchema = z.object({
   receiptFooter: optionalText('Receipt footer', 255),
   receiptPrinter: optionalText('Receipt printer', 150),
   silentPrint: booleanFlag,
+  labelPrinter: optionalText('Label printer', 150),
+  labelSize: z.enum(Object.keys(LABEL_SIZES), { error: 'Select a label size' }).default('38x25'),
+  labelColumns: requiredInteger('Labels across', { min: 1, max: 3 }).default(1),
+  labelSilentPrint: booleanFlag.default(false),
   allowBelowCostSale: booleanFlag,
   backupDir: optionalText('Backup folder', 500),
   backupKeepCount: requiredInteger('Backups to keep', { min: 3, max: 365 }),

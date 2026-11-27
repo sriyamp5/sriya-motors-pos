@@ -140,7 +140,9 @@ function registerIpcHandlers() {
     return printers.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: p.isDefault }));
   });
 
-  ipcMain.handle('printer:print', (_event, { html, printerName, silent }) => printHtml({ html, printerName, silent }));
+  ipcMain.handle('printer:print', (_event, { html, printerName, silent, pageSize }) =>
+    printHtml({ html, printerName, silent, pageSize }),
+  );
 
   ipcMain.handle('dialog:select-folder', async () => {
     const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory', 'createDirectory'] });

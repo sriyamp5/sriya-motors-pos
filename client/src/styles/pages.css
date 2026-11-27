@@ -356,3 +356,91 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------- Barcode labels */
+.print-labels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.print-labels-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.label-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+  background:
+    radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0) 0 0 / 14px 14px,
+    var(--surface-2);
+  overflow: hidden;
+}
+.label-preview {
+  flex: none;
+  position: relative;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    var(--shadow-md);
+  overflow: hidden;
+}
+.label-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.label-count-input {
+  width: 110px;
+  height: 52px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.label-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.label-quick button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.label-quick button:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.label-quick button.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+.label-barcode-info {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+@media (max-width: 760px) {
+  .print-labels {
+    grid-template-columns: 1fr;
+  }
+}

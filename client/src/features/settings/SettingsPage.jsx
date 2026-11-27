@@ -12,7 +12,10 @@ import {
   CheckCircle2,
   WifiOff,
   FileUp,
+  Barcode,
 } from 'lucide-react';
+import { LABEL_SIZES } from '@shared/constants.js';
+import { buildLabelsHtml, labelPageSize } from '@/lib/labels.js';
 import { isOnlineVersion, serverVersion } from '@/lib/runtime.js';
 import { shopSettingsSchema } from '@shared/schemas/index.js';
 import { api } from '@/api/client.js';
@@ -151,6 +154,96 @@ function PrinterSettings({ form }) {
         <div>
           <Button icon={Printer} onClick={testPrint} loading={testing}>
             Print a test receipt
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+const SAMPLE_LABEL_ITEM = {
+  itemCode: 'SM12194',
+  barcode: '',
+  name: 'OIL FILTER TOYOTA HIACE / HILUX (TEST LABEL)',
+  partNumber: '90915-YZZE1',
+  sellingPrice: 1650,
+};
+
+function LabelPrinterSettings({ form }) {
+  const toast = useToast();
+  const [printers, setPrinters] = useState([]);
+  const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    window.desktop
+      ?.listPrinters()
+      .then(setPrinters)
+      .catch(() => setPrinters([]));
+  }, []);
+
+  const testPrint = async () => {
+    setTesting(true);
+    const columns = Number(form.values.labelColumns) || 1;
+    const result = await printDocument(buildLabelsHtml(SAMPLE_LABEL_ITEM, columns, form.values), {
+      printerName: form.values.labelPrinter,
+      silent: form.values.labelSilentPrint,
+      pageSizeMm: labelPageSize(form.values),
+    });
+    setTesting(false);
+    if (result.success) toast.success('Test label sent');
+    else if (result.reason !== 'cancelled')
+      toast.error('Printing failed', result.reason ?? 'Check the label printer is on and connected.');
+  };
+
+  return (
+    <Card title="Barcode label printer" icon={Barcode}>
+      <div className="stack" style={{ maxWidth: 560 }}>
+        {!isDesktop && (
+          <Alert tone="info">
+            In the browser the print dialog opens: choose the label printer there and keep the paper size as the label
+            size. The label size below is still used to lay out the labels.
+          </Alert>
+        )}
+        <SelectInput
+          label="Printer"
+          placeholder="Windows default printer"
+          options={printers.map((p) => ({
+            value: p.name,
+            label: `${p.displayName}${p.isDefault ? ' (default)' : ''}`,
+          }))}
+          {...form.bind('labelPrinter')}
+          disabled={!isDesktop}
+          hint="Choose the barcode label printer (not the receipt printer)."
+        />
+        <div className="grid-2">
+          <SelectInput
+            label="Label size"
+            options={Object.entries(LABEL_SIZES).map(([value, s]) => ({ value, label: s.label }))}
+            {...form.bind('labelSize')}
+            hint="The size printed on the label roll box (width × height)."
+          />
+          <SelectInput
+            label="Labels across the roll"
+            options={[
+              { value: 1, label: '1 (single row)' },
+              { value: 2, label: '2 side by side' },
+              { value: 3, label: '3 side by side' },
+            ]}
+            value={String(form.values.labelColumns)}
+            onChange={(e) => form.setValue('labelColumns', Number(e.target.value))}
+            hint="How many labels are next to each other on the roll."
+          />
+        </div>
+        <Switch
+          checked={form.values.labelSilentPrint}
+          onChange={(v) => form.setValue('labelSilentPrint', v)}
+          label="Print labels without asking"
+          description="Labels go straight to the label printer without showing the print dialog."
+          disabled={!isDesktop}
+        />
+        <div>
+          <Button icon={Barcode} onClick={testPrint} loading={testing}>
+            Print a test label
           </Button>
         </div>
       </div>
@@ -545,7 +638,12 @@ export function SettingsPage() {
       <div>
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
         {tab === 'shop' && <ShopSettings form={form} />}
-        {tab === 'printer' && <PrinterSettings form={form} />}
+        {tab === 'printer' && (
+          <div className="stack">
+            <PrinterSettings form={form} />
+            <LabelPrinterSettings form={form} />
+          </div>
+        )}
         {tab === 'backup' && <BackupSettings form={form} />}
         {tab === 'updates' && <UpdateSettings />}
         {tab === 'about' && <AboutSettings />}

@@ -66,6 +66,7 @@ The refund is calculated automatically, including any discounts on the original 
 | Sales, profit, price changes, staff, stock value | Reports |
 | What to order, and from which supplier | Reports → Reorder list |
 | Items that are not selling | Reports → Not selling |
+| Print barcode labels for an item | Items → barcode icon on the row |
 | Pay a supplier, see what is still owed | Receive stock → click a delivery; Reports → Supplier payments |
 | Count cash at closing time | Day end |
 | Add cashiers or admins, reset passwords, deactivate staff | Users |
@@ -85,6 +86,21 @@ Each item has a **Low stock alert at** level. The red number next to **Items** i
 ### Items that are not selling
 
 **Reports → Not selling** lists items in stock that have had no sale in the last 30, 60, 90, 180 or 365 days. The items holding the most money come first. It shows the rack, the units in stock, the money held at buying price and the date of the last sale. Items added during the period are left out until the period has passed. Use it to decide what to discount, return to the supplier or stop ordering.
+
+### Barcode labels
+
+On the **Items** screen, click the **barcode icon** on an item's row. Type how many labels you need (or tap 1, 5, 10, 20, 50, 100, or **In stock**) and click **Print**. You can choose whether the label shows the selling price, the part number and the shop name. The preview shows the label at twice its real size.
+
+The barcode on the label is the item's own barcode if it has one, otherwise its item code (for example SM12194). The till already finds items by both, so a printed label scans straight away. Nothing has to be entered first.
+
+Set the printer up once in **Settings → Printer → Barcode label printer**:
+
+1. Choose the label printer.
+2. Choose the label size written on the roll (most common: 38 × 25 mm).
+3. Choose how many labels are side by side on the roll.
+4. Click **Print a test label**.
+
+In the online (browser) version, choose the label printer in the print dialog.
 
 ### Paying suppliers
 
