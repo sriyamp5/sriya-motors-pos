@@ -53,14 +53,17 @@ export function buildLabel(product, settings, options = {}) {
   const value = labelBarcodeValue(product);
   const barcode = code128Svg(value, { maxWidthMm: width - 2, heightMm: 10, dotsPerMm: DOTS_PER_MM });
 
+  const code = `<span class="code">${escapeHtml(value)}</span>`;
+  const price = showPrice ? `<span class="price">${escapeHtml(formatMoney(product.sellingPrice))}</span>` : '';
+  // A short item code fits next to the price; a long barcode number gets its own line so it is never cut off.
+  const longCode = value.length > 9;
   const parts = [
     showShopName && !small && settings?.shopName ? `<div class="shop">${escapeHtml(settings.shopName)}</div>` : '',
     `<div class="name${small ? ' one' : ''}">${escapeHtml(product.name)}</div>`,
     showPartNumber && product.partNumber && !small ? `<div class="part">${escapeHtml(product.partNumber)}</div>` : '',
     `<div class="bars">${barcode.svg}</div>`,
-    `<div class="foot"><span class="code">${escapeHtml(value)}</span>${
-      showPrice ? `<span class="price">${escapeHtml(formatMoney(product.sellingPrice))}</span>` : ''
-    }</div>`,
+    longCode ? `<div class="foot under">${code}</div>` : '',
+    longCode ? (price ? `<div class="foot">${price}</div>` : '') : `<div class="foot">${code}${price}</div>`,
   ];
   return { html: parts.join(''), barcodeOk: barcode.moduleMm >= MIN_GOOD_MODULE_MM };
 }
@@ -86,7 +89,9 @@ export function labelCss(settings, scope = '') {
     letter-spacing: 0.2pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   ${s}.label .price { font-size: ${width <= 30 ? 6.5 : height >= 30 ? 10 : 8.5}pt; font-weight: 800; white-space: nowrap;
     margin-left: auto; flex: none; }
-  ${s}.label .foot .code:only-child { margin: 0 auto; }`;
+  ${s}.label .foot .code:only-child, ${s}.label .foot .price:only-child { margin: 0 auto; }
+  ${s}.label .shop, ${s}.label .name, ${s}.label .part, ${s}.label .foot { flex: none; }
+  ${s}.label .foot.under .code { overflow: visible; letter-spacing: 0.6pt; }`;
 }
 
 /** Full printable page with `quantity` labels of the item. */
