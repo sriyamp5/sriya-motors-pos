@@ -47,7 +47,7 @@ export function labelPageSize(settings) {
  * @returns {{ html: string, barcodeOk: boolean }}
  */
 export function buildLabel(product, settings, options = {}) {
-  const { showShopName = true, showPartNumber = true, showPrice = true } = options;
+  const { showShopName = true, showName = true, showPartNumber = true, showPrice = true } = options;
   const { width, height } = labelSize(settings);
   const small = height < 25;
   const value = labelBarcodeValue(product);
@@ -57,10 +57,13 @@ export function buildLabel(product, settings, options = {}) {
   const price = showPrice ? `<span class="price">${escapeHtml(formatMoney(product.sellingPrice))}</span>` : '';
   // A short item code fits next to the price; a long barcode number gets its own line so it is never cut off.
   const longCode = value.length > 9;
+  // Without the item name, the part number becomes the main (large, bold) text line.
+  const partMain = !showName;
+  const showPart = showPartNumber && product.partNumber && (!small || partMain);
   const parts = [
     showShopName && !small && settings?.shopName ? `<div class="shop">${escapeHtml(settings.shopName)}</div>` : '',
-    `<div class="name${small ? ' one' : ''}">${escapeHtml(product.name)}</div>`,
-    showPartNumber && product.partNumber && !small ? `<div class="part">${escapeHtml(product.partNumber)}</div>` : '',
+    showName ? `<div class="name${small ? ' one' : ''}">${escapeHtml(product.name)}</div>` : '',
+    showPart ? `<div class="part${partMain ? ' main' : ''}">${escapeHtml(product.partNumber)}</div>` : '',
     `<div class="bars">${barcode.svg}</div>`,
     longCode ? `<div class="foot under">${code}</div>` : '',
     longCode ? (price ? `<div class="foot">${price}</div>` : '') : `<div class="foot">${code}${price}</div>`,
@@ -82,6 +85,8 @@ export function labelCss(settings, scope = '') {
   ${s}.label .name.one { -webkit-line-clamp: 1; }
   ${s}.label .part { font-size: 5.5pt; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     line-height: 1.25; }
+  ${s}.label .part.main { font-size: ${width <= 30 ? 7 : height >= 30 ? 9.5 : 8.5}pt; font-weight: 800;
+    letter-spacing: 0.3pt; line-height: 1.2; margin-top: 0.3mm; }
   ${s}.label .bars { flex: 1 1 auto; min-height: 4mm; display: flex; justify-content: center; margin: 0.4mm 0 0.2mm; }
   ${s}.label .bars svg { height: 100%; display: block; }
   ${s}.label .foot { display: flex; justify-content: space-between; align-items: baseline; gap: 1mm; line-height: 1.1; }

@@ -10,6 +10,32 @@ import { Alert, Button, Modal, Switch } from '@/components/ui/index.js';
 const QUICK_COUNTS = [1, 5, 10, 20, 50, 100];
 const PREVIEW_SCOPE = '.label-preview';
 
+/** What to show on the label; the last choice is remembered on this computer. */
+const OPTIONS_KEY = 'sriya.labelOptions';
+const DEFAULT_OPTIONS = { showName: true, showPartNumber: true, showPrice: true, showShopName: true };
+
+function loadOptions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}');
+    return Object.fromEntries(
+      Object.entries(DEFAULT_OPTIONS).map(([key, value]) => [
+        key,
+        typeof saved[key] === 'boolean' ? saved[key] : value,
+      ]),
+    );
+  } catch {
+    return DEFAULT_OPTIONS;
+  }
+}
+
+function saveOptions(options) {
+  try {
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify(options));
+  } catch {
+    // Not saved (e.g. private window); the defaults are used next time.
+  }
+}
+
 /**
  * Prints barcode labels for one item: choose how many, see a preview of the
  * label, and send it to the label printer set up in Settings → Printer.
@@ -18,8 +44,12 @@ export function PrintLabelsModal({ product, onClose }) {
   const { settings } = useShopSettings();
   const toast = useToast();
   const [count, setCount] = useState('1');
-  const [options, setOptions] = useState({ showPrice: true, showPartNumber: true, showShopName: true });
+  const [options, setOptionsState] = useState(loadOptions);
   const [printing, setPrinting] = useState(false);
+  const setOptions = (next) => {
+    setOptionsState(next);
+    saveOptions(next);
+  };
 
   const quantity = Number(count) || 0;
   const valid = quantity >= 1 && quantity <= MAX_LABELS_PER_PRINT;
@@ -149,14 +179,20 @@ export function PrintLabelsModal({ product, onClose }) {
 
           <div className="stack-sm">
             <Switch
-              checked={options.showPrice}
-              onChange={(v) => setOptions({ ...options, showPrice: v })}
-              label="Selling price"
+              checked={options.showName}
+              onChange={(v) => setOptions({ ...options, showName: v })}
+              label="Item name"
+              description="Turn off for long names; the part number is then shown large instead."
             />
             <Switch
               checked={options.showPartNumber}
               onChange={(v) => setOptions({ ...options, showPartNumber: v })}
               label="Part number"
+            />
+            <Switch
+              checked={options.showPrice}
+              onChange={(v) => setOptions({ ...options, showPrice: v })}
+              label="Selling price"
             />
             <Switch
               checked={options.showShopName}

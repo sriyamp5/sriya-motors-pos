@@ -89,7 +89,7 @@ Each item has a **Low stock alert at** level. The red number next to **Items** i
 
 ### Barcode labels
 
-On the **Items** screen, click the **barcode icon** on an item's row. Type how many labels you need (or tap 1, 5, 10, 20, 50, 100, or **In stock**) and click **Print**. You can choose whether the label shows the selling price, the part number and the shop name. The preview shows the label at twice its real size.
+On the **Items** screen, click the **barcode icon** on an item's row. Type how many labels you need (or tap 1, 5, 10, 20, 50, 100, or **In stock**) and click **Print**. You can switch the item name, part number, selling price and shop name on or off; the last choice is remembered on that computer. With the item name off (useful for long names), the part number is printed large instead. The preview shows the label at twice its real size.
 
 The barcode on the label is the item's own barcode if it has one, otherwise its item code (for example SM12194). The till already finds items by both, so a printed label scans straight away. Nothing has to be entered first.
 
