@@ -25,6 +25,14 @@ const DOTS_PER_MM = 8;
 /** Bars narrower than this (2 dots) are hard to scan. */
 const MIN_GOOD_MODULE_MM = 0.25;
 
+/** What a label shows unless the user changes it: only the barcode and the selling price. */
+export const DEFAULT_LABEL_OPTIONS = Object.freeze({
+  showName: false,
+  showPartNumber: false,
+  showPrice: true,
+  showShopName: false,
+});
+
 /** The value that goes into the barcode for an item. */
 export function labelBarcodeValue(product) {
   const own = String(product.barcode ?? '').trim();
@@ -47,7 +55,7 @@ export function labelPageSize(settings) {
  * @returns {{ html: string, barcodeOk: boolean }}
  */
 export function buildLabel(product, settings, options = {}) {
-  const { showShopName = true, showName = true, showPartNumber = true, showPrice = true } = options;
+  const { showShopName, showName, showPartNumber, showPrice } = { ...DEFAULT_LABEL_OPTIONS, ...options };
   const { width, height } = labelSize(settings);
   const small = height < 25;
   const value = labelBarcodeValue(product);

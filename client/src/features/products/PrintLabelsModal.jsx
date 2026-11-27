@@ -3,7 +3,15 @@ import { Barcode, Minus, Plus, Printer } from 'lucide-react';
 import { LABEL_SIZES, MAX_LABELS_PER_PRINT } from '@shared/constants.js';
 import { useShopSettings } from '@/context/SettingsContext.jsx';
 import { useToast } from '@/context/ToastContext.jsx';
-import { buildLabel, buildLabelsHtml, labelBarcodeValue, labelCss, labelPageSize, labelSize } from '@/lib/labels.js';
+import {
+  DEFAULT_LABEL_OPTIONS,
+  buildLabel,
+  buildLabelsHtml,
+  labelBarcodeValue,
+  labelCss,
+  labelPageSize,
+  labelSize,
+} from '@/lib/labels.js';
 import { printDocument } from '@/lib/printing.js';
 import { Alert, Button, Modal, Switch } from '@/components/ui/index.js';
 
@@ -11,8 +19,8 @@ const QUICK_COUNTS = [1, 5, 10, 20, 50, 100];
 const PREVIEW_SCOPE = '.label-preview';
 
 /** What to show on the label; the last choice is remembered on this computer. */
-const OPTIONS_KEY = 'sriya.labelOptions';
-const DEFAULT_OPTIONS = { showName: true, showPartNumber: true, showPrice: true, showShopName: true };
+const OPTIONS_KEY = 'sriya.labelOptions.v2';
+const DEFAULT_OPTIONS = DEFAULT_LABEL_OPTIONS;
 
 function loadOptions() {
   try {
@@ -182,7 +190,6 @@ export function PrintLabelsModal({ product, onClose }) {
               checked={options.showName}
               onChange={(v) => setOptions({ ...options, showName: v })}
               label="Item name"
-              description="Turn off for long names; the part number is then shown large instead."
             />
             <Switch
               checked={options.showPartNumber}
