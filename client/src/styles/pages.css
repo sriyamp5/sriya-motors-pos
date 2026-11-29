@@ -94,8 +94,8 @@
   flex: 1;
 }
 .cart-table td {
-  padding-top: 9px;
-  padding-bottom: 9px;
+  padding-top: 13px;
+  padding-bottom: 13px;
 }
 .cart-table tr.row-warning td {
   background: var(--danger-soft);
@@ -450,11 +450,22 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 3px;
   width: 150px;
+  flex: none;
 }
+/* In the bill table: never narrower than this, or the typed number is hidden. */
 .discount-input.compact {
+  position: relative;
   width: 100%;
+  min-width: 140px;
+}
+/* The worked-out amount hangs under the box, so the box lines up with the price and quantity boxes. */
+.discount-input.compact .discount-amount {
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 2px;
+  line-height: 14px;
 }
 .discount-input-box {
   display: flex;
@@ -471,11 +482,14 @@
 }
 .discount-input-box .input {
   flex: 1;
-  min-width: 0;
+  min-width: 56px;
   height: 100%;
+  padding: 0 8px;
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  font-size: 15px;
+  font-weight: 600;
 }
 .discount-toggle {
   display: flex;
@@ -501,7 +515,9 @@
 }
 .discount-amount {
   color: var(--success);
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .discount-input-box .input:focus {
   border: 0;

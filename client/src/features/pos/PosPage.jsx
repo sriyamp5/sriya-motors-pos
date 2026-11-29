@@ -103,7 +103,7 @@ function CartLine({ line, index, onChange, onRemove }) {
           </button>
         </div>
       </td>
-      <td style={{ width: 150 }}>
+      <td style={{ width: 150, minWidth: 150 }}>
         <DiscountInput
           compact
           type={line.discountType ?? 'amount'}
