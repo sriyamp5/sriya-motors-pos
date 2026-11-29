@@ -8,7 +8,7 @@ import { markupPercent } from '../../../shared/money.js';
 
 const PRODUCT_SELECT = `
   SELECT p.id, p.item_code, p.barcode, p.name, p.part_number, p.category_id, p.brand_id,
-         p.part_type, p.unit, p.cost_price, p.selling_price, p.stock_qty, p.reorder_level,
+         p.part_type, p.unit, p.cost_price, p.selling_price, p.discount_percent, p.stock_qty, p.reorder_level,
          p.rack_location, p.warranty_months, p.description, p.is_active, p.created_at, p.updated_at,
          c.name AS category_name, b.name AS brand_name,
          (SELECT GROUP_CONCAT(DISTINCT CONCAT(mk.name, ' ', vm.name) ORDER BY mk.name, vm.name SEPARATOR ', ')
@@ -156,6 +156,7 @@ const editableColumns = (data) => [
   data.unit,
   data.costPrice,
   data.sellingPrice,
+  data.discountPercent ?? 0,
   data.reorderLevel,
   data.rackLocation,
   data.warrantyMonths,
@@ -167,8 +168,8 @@ export async function createProduct(actor, data) {
     const result = await tx.query(
       `INSERT INTO products
          (name, part_number, barcode, category_id, brand_id, part_type, unit, cost_price, selling_price,
-          reorder_level, rack_location, warranty_months, description, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          discount_percent, reorder_level, rack_location, warranty_months, description, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...editableColumns(data), actor.id],
     );
     const id = result.insertId;
@@ -213,7 +214,8 @@ export async function updateProduct(actor, id, data) {
     await tx.query(
       `UPDATE products
           SET name = ?, part_number = ?, barcode = ?, category_id = ?, brand_id = ?, part_type = ?, unit = ?,
-              cost_price = ?, selling_price = ?, reorder_level = ?, rack_location = ?, warranty_months = ?,
+              cost_price = ?, selling_price = ?, discount_percent = ?, reorder_level = ?, rack_location = ?,
+              warranty_months = ?,
               description = ?, is_active = ?
         WHERE id = ?`,
       [...editableColumns(data), data.isActive, id],

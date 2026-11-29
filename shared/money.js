@@ -48,6 +48,9 @@ export function calculateBillTotals(lines, billDiscount = 0) {
 export const lineNetTotal = (quantity, unitPrice, discount = 0) =>
   fromCents(toCents(unitPrice) * (Number(quantity) || 0) - toCents(discount));
 
+/** Rupee amount of a percentage discount on an amount, rounded to the cent. */
+export const percentOf = (amount, percent) => fromCents((toCents(amount) * (Number(percent) || 0)) / 100);
+
 /** Markup of a selling price over its cost, as a percentage. */
 export function markupPercent(costPrice, sellingPrice) {
   const cost = Number(costPrice) || 0;

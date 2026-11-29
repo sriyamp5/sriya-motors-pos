@@ -158,7 +158,16 @@ export function ProductsPage() {
       key: 'price',
       header: 'Selling',
       align: 'right',
-      render: (p) => <span className="num strong">{formatMoney(p.sellingPrice, false)}</span>,
+      render: (p) => (
+        <div className="nowrap">
+          <span className="num strong">{formatMoney(p.sellingPrice, false)}</span>
+          {Number(p.discountPercent) > 0 && (
+            <div>
+              <Badge tone="success">-{Number(p.discountPercent)}%</Badge>
+            </div>
+          )}
+        </div>
+      ),
     },
     ...(isAdmin
       ? [

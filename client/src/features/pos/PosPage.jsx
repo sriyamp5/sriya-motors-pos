@@ -23,6 +23,7 @@ import { Button, ConfirmDialog, EmptyState, Badge } from '@/components/ui/index.
 import { ProductSearch } from './ProductSearch.jsx';
 import { CheckoutModal } from './CheckoutModal.jsx';
 import { useCart } from './useCart.js';
+import { DiscountInput } from './DiscountInput.jsx';
 import { ProductFormModal } from '@/features/products/ProductFormModal.jsx';
 
 /** Selects the text of a focused number box so typing replaces it. */
@@ -102,15 +103,19 @@ function CartLine({ line, index, onChange, onRemove }) {
           </button>
         </div>
       </td>
-      <td style={{ width: 96 }}>
-        <input
-          className="input input-num cart-input"
-          value={line.discount}
-          placeholder="0.00"
-          inputMode="decimal"
-          onFocus={selectOnFocus}
-          onChange={(e) => onChange(line.key, { discount: e.target.value.replace(/[^\d.]/g, '') })}
-          aria-label="Discount"
+      <td style={{ width: 150 }}>
+        <DiscountInput
+          compact
+          type={line.discountType ?? 'amount'}
+          percent={line.discountPercent}
+          amount={line.discount}
+          onChange={({ type, percent, amount }) =>
+            onChange(line.key, {
+              ...(type !== undefined && { discountType: type }),
+              ...(percent !== undefined && { discountPercent: percent }),
+              ...(amount !== undefined && { discount: amount }),
+            })
+          }
         />
       </td>
       <td className="text-right strong num" style={{ width: 110 }}>
@@ -312,17 +317,14 @@ export function PosPage() {
             <span>Subtotal</span>
             <span className="num">{formatMoney(totals.subtotal)}</span>
           </div>
-          <div className="total-row">
-            <span>Bill discount</span>
-            <input
-              className="input input-num"
-              style={{ width: 130, height: 34 }}
-              placeholder="0.00"
-              value={cart.billDiscount}
-              inputMode="decimal"
-              onFocus={selectOnFocus}
-              onChange={(e) => setBillDiscount(e.target.value.replace(/[^\d.]/g, ''))}
-              aria-label="Bill discount"
+          <div className="total-row" style={{ alignItems: 'flex-start' }}>
+            <span style={{ paddingTop: 7 }}>Bill discount</span>
+            <DiscountInput
+              label="Bill discount"
+              type={cart.billDiscountType ?? 'amount'}
+              percent={cart.billDiscountPercent}
+              amount={cart.billDiscount}
+              onChange={setBillDiscount}
             />
           </div>
           {discountTotal > 0 && (

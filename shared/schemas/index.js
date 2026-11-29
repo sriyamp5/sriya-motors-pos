@@ -8,6 +8,7 @@ import {
   VEHICLE_TYPES,
   PASSWORD_MIN_LENGTH,
   LABEL_SIZES,
+  MAX_DISCOUNT_PERCENT,
 } from '../constants.js';
 import {
   requiredText,
@@ -165,6 +166,13 @@ const productFields = {
   unit: z.enum(Object.values(UNITS), { error: 'Select a unit' }),
   costPrice: money('Buying price'),
   sellingPrice: money('Selling price', { min: 0.01 }),
+  // Default discount applied when the item is added to a bill (blank = 0).
+  discountPercent: optionalNumber('Discount %', { min: 0, max: MAX_DISCOUNT_PERCENT })
+    .refine(
+      (v) => v === null || Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+      'Discount % can have at most 2 decimals',
+    )
+    .transform((v) => v ?? 0),
   reorderLevel: requiredInteger('Low stock level', { min: 0, max: 100000 }),
   rackLocation: optionalText('Rack location', 50),
   warrantyMonths: optionalInteger('Warranty', { min: 0, max: 120 }),

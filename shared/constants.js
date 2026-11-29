@@ -150,3 +150,6 @@ export const LABEL_SIZES = Object.freeze({
 
 /** Most labels that can be printed in one go. */
 export const MAX_LABELS_PER_PRINT = 500;
+
+/** Highest discount percentage that can be set on an item or a bill. */
+export const MAX_DISCOUNT_PERCENT = 90;

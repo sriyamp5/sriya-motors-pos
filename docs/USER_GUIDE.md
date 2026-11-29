@@ -77,6 +77,16 @@ The refund is calculated automatically, including any discounts on the original 
 
 In the item form, enter the buying price, type a markup % (for example 50) and click **Apply**. Rs. 1,000 at 50% becomes Rs. 1,500. When receiving stock you can also enter a new selling price for each line.
 
+### Discounts
+
+**On a bill:** each line and the bill discount have a **%** / **Rs** switch.
+- With **%**, type the percentage (for example 10). The amount is worked out and shown under the box, and it updates when the quantity or price changes.
+- With **Rs**, type a fixed amount.
+
+**Default discount for an item:** open the item and fill in **Discount %**. Leave it at 0 for no discount. When the item is added to a bill, the line starts with that discount, and the cashier can still change it. Items with a discount show a green **-10%** badge next to the price on the Items screen.
+
+A cashier cannot sell below the buying price. A larger discount needs an admin, unless **Settings** allows it.
+
 ### Low stock
 
 Each item has a **Low stock alert at** level. The red number next to **Items** in the menu and the **Needs restocking** list on the dashboard show items at or below that level. Use the stock filter on the Items screen to see them all.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Percent, ScanBarcode } from 'lucide-react';
 import { createProductSchema, updateProductSchema } from '@shared/schemas/index.js';
 import { PART_TYPE_LABELS, UNIT_LABELS } from '@shared/constants.js';
-import { markupPercent, priceFromMarkup } from '@shared/money.js';
+import { formatMoney, fromCents, markupPercent, percentOf, priceFromMarkup, toCents } from '@shared/money.js';
 import { api } from '@/api/client.js';
 import { useForm } from '@/hooks/useForm.js';
 import { useOptions } from '@/hooks/useOptions.js';
@@ -30,6 +30,7 @@ const EMPTY = {
   unit: 'PCS',
   costPrice: '',
   sellingPrice: '',
+  discountPercent: '0',
   openingStock: '0',
   reorderLevel: '2',
   rackLocation: '',
@@ -50,6 +51,7 @@ const toFormValues = (p) => ({
   unit: p.unit,
   costPrice: String(p.costPrice ?? ''),
   sellingPrice: String(p.sellingPrice),
+  discountPercent: String(Number(p.discountPercent ?? 0)),
   openingStock: '0',
   reorderLevel: String(p.reorderLevel),
   rackLocation: p.rackLocation ?? '',
@@ -146,6 +148,14 @@ export function ProductFormModal({ open, productId, initialBarcode = '', onClose
     [values.costPrice, values.sellingPrice],
   );
   const belowCost = Number(values.sellingPrice) > 0 && Number(values.costPrice) > Number(values.sellingPrice);
+  // Price the customer pays with the item's default discount.
+  const discounted = useMemo(() => {
+    const percent = Number(values.discountPercent);
+    if (!(percent > 0) || !(Number(values.sellingPrice) > 0)) return null;
+    const saving = percentOf(values.sellingPrice, percent);
+    const price = fromCents(toCents(values.sellingPrice) - toCents(saving));
+    return { price, saving, belowCost: Number(values.costPrice) > 0 && price < Number(values.costPrice) };
+  }, [values.discountPercent, values.sellingPrice, values.costPrice]);
 
   const fitmentErrors = (index) => ({
     vehicleModelId: errors[`fitments.${index}.vehicleModelId`],
@@ -278,6 +288,43 @@ export function ProductFormModal({ open, productId, initialBarcode = '', onClose
             )}
           </div>
           {belowCost && <Alert tone="warning">The selling price is lower than the buying price.</Alert>}
+
+          <div className="grid-3">
+            <div className="field">
+              <label className="field-label" htmlFor="discount-percent">
+                Discount %
+              </label>
+              <div className="input-group">
+                <Percent size={14} />
+                <input
+                  id="discount-percent"
+                  className="input input-num"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={values.discountPercent}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setValue('discountPercent', e.target.value.replace(/[^\d.]/g, ''))}
+                  aria-invalid={Boolean(errors.discountPercent)}
+                />
+              </div>
+              {errors.discountPercent ? (
+                <span className="field-error">{errors.discountPercent}</span>
+              ) : (
+                <span className="field-hint">Given automatically when this item is sold. 0 = no discount.</span>
+              )}
+            </div>
+            {discounted && (
+              <div className="field" style={{ justifyContent: 'center', gridColumn: 'span 2' }}>
+                <span className="markup-pill">
+                  Customer pays <strong className="num">{formatMoney(discounted.price)}</strong> · saves{' '}
+                  <strong className="num">{formatMoney(discounted.saving)}</strong>
+                </span>
+              </div>
+            )}
+          </div>
+          {discounted?.belowCost && (
+            <Alert tone="warning">With this discount the item sells below its buying price.</Alert>
+          )}
 
           <div className="form-section-title">Stock</div>
           <div className="grid-3">

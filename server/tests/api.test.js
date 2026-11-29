@@ -134,6 +134,37 @@ test('the last admin cannot be demoted', async () => {
 let productId;
 let supplierId;
 
+test('an item can have a default discount percentage', async () => {
+  const categories = await api('GET', '/categories/options', { token: adminToken });
+  const body = {
+    name: 'Discount Test Wiper',
+    categoryId: categories.data[0].id,
+    partType: 'AFTERMARKET',
+    unit: 'PCS',
+    costPrice: 800,
+    sellingPrice: 1200,
+    openingStock: 0,
+    reorderLevel: 0,
+  };
+  const tooHigh = await api('POST', '/products', { token: adminToken, body: { ...body, discountPercent: 95 } });
+  assert.equal(tooHigh.status, 422);
+  assert.ok(tooHigh.data.error.details.fields.discountPercent);
+
+  const created = await api('POST', '/products', { token: adminToken, body: { ...body, discountPercent: '12.5' } });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.discountPercent, 12.5);
+
+  const cleared = await api('PUT', `/products/${created.data.id}`, {
+    token: adminToken,
+    body: { ...body, discountPercent: '', isActive: true },
+  });
+  assert.equal(cleared.status, 200, JSON.stringify(cleared.data));
+  assert.equal(cleared.data.discountPercent, 0, 'blank means no discount');
+
+  const asCashier = await api('GET', `/products/${created.data.id}`, { token: cashierToken });
+  assert.equal(asCashier.data.discountPercent, 0, 'cashiers receive the discount to apply it at the till');
+});
+
 test('product creation validates input and hides cost from cashiers', async () => {
   const invalid = await api('POST', '/products', { token: adminToken, body: { name: '' } });
   assert.equal(invalid.status, 422);
@@ -174,6 +205,7 @@ test('product creation validates input and hides cost from cashiers', async () =
   productId = created.data.id;
   assert.equal(created.data.stockQty, 10);
   assert.equal(created.data.markupPercent, 50);
+  assert.equal(created.data.discountPercent, 0, 'items have no discount unless one is set');
   assert.match(created.data.itemCode, /^SM\d{5}$/);
 
   const asCashier = await api('GET', `/products/${productId}`, { token: cashierToken });
