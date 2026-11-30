@@ -2,6 +2,8 @@
 
 For cashiers and admins at Sriya Motors.
 
+> The same guide is inside the system: **User guide** in the menu (or the **?** button at the top), in English and Sinhala. Cashiers only see the cashier topics. To change that text, edit `client/src/features/help/guideContent.js` (both languages).
+
 ## Signing in
 
 Enter your user name and password. The first time, you are asked to choose your own password. If you forget it, ask an admin to reset it.

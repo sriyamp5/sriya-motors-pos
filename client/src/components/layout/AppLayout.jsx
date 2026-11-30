@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Moon, Sun, LogOut, KeyRound, ChevronDown, Monitor } from 'lucide-react';
+import { Moon, Sun, LogOut, KeyRound, ChevronDown, Monitor, CircleHelp } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext.jsx';
 import { useTheme } from '@/context/ThemeContext.jsx';
 import { useHotkeys, useNow } from '@/hooks/useCommon.js';
@@ -184,6 +184,7 @@ function UserMenu() {
 
 function Topbar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const now = useNow();
   const title = PAGE_TITLES[location.pathname] ?? '';
@@ -196,6 +197,14 @@ function Topbar() {
           {now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' })} ·{' '}
           {now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
         </span>
+        <Button
+          variant="ghost"
+          iconOnly
+          icon={CircleHelp}
+          onClick={() => navigate('/help')}
+          title="User guide"
+          aria-label="User guide"
+        />
         <Button
           variant="ghost"
           iconOnly

@@ -16,6 +16,7 @@ import {
   UserCog,
   Settings,
   History,
+  BookOpen,
 } from 'lucide-react';
 import { ROLES } from '@shared/constants.js';
 
@@ -66,6 +67,10 @@ export const NAVIGATION = [
       { to: '/settings', label: 'Settings', icon: Settings, roles: ADMIN },
     ],
   },
+  {
+    title: 'Help',
+    items: [{ to: '/help', label: 'User guide', icon: BookOpen, roles: ALL }],
+  },
 ];
 
 /** Page titles for the top bar. */
@@ -88,4 +93,5 @@ export const PAGE_TITLES = {
   '/users': 'Users',
   '/audit-log': 'Activity log',
   '/settings': 'Settings',
+  '/help': 'User guide',
 };

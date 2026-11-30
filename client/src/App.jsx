@@ -22,6 +22,7 @@ import { DayClosePage } from './features/reports/DayClosePage.jsx';
 import { UsersPage } from './features/users/UsersPage.jsx';
 import { SettingsPage } from './features/settings/SettingsPage.jsx';
 import { AuditLogPage } from './features/settings/AuditLogPage.jsx';
+import { HelpPage } from './features/help/HelpPage.jsx';
 import { ROLES } from '@shared/constants.js';
 
 function RequireRole({ role, children }) {
@@ -65,6 +66,7 @@ function AuthenticatedRoutes() {
           <Route path="users" element={adminOnly(<UsersPage />)} />
           <Route path="settings" element={adminOnly(<SettingsPage />)} />
           <Route path="audit-log" element={adminOnly(<AuditLogPage />)} />
+          <Route path="help" element={<HelpPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
