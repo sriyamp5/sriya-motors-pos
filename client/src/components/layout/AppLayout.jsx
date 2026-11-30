@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/index.js';
 import { NAVIGATION, PAGE_TITLES } from './navigation.js';
 import { UpdateBanner } from './UpdateBanner.jsx';
 import { ConnectionBanner } from './ConnectionBanner.jsx';
+import { WhatsNew, openWhatsNew } from './WhatsNew.jsx';
 import { serverVersion } from '@/lib/runtime.js';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordPage.jsx';
 import logoMark from '@/assets/logo-mark.png';
@@ -98,7 +99,11 @@ function Sidebar() {
       </nav>
       <div className="sidebar-footer">
         <span>Sriya Motors (Pvt) Ltd</span>
-        {version && <span>v{version}</span>}
+        {version && (
+          <button type="button" className="sidebar-version" onClick={openWhatsNew} title="What's new in this version">
+            v{version}
+          </button>
+        )}
       </div>
     </aside>
   );
@@ -224,6 +229,7 @@ export function AppLayout() {
         <Topbar />
         <ConnectionBanner />
         <UpdateBanner />
+        <WhatsNew />
         <main className={`content ${isPos ? 'flush' : ''}`}>
           <Outlet />
         </main>

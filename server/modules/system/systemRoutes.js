@@ -6,6 +6,7 @@ import { getConfig, isWebMode, saveDatabaseConfig } from '../../config/appConfig
 import { getDbState, testConnection, DB_STATUS } from '../../db/database.js';
 import { reinitialiseDatabase } from './startup.js';
 import { appVersion } from '../../version.js';
+import { getReleaseNotes } from './releaseNotes.js';
 
 /**
  * Public endpoints used before anyone can sign in: health/status and the
@@ -38,6 +39,11 @@ systemRoutes.get('/status', (_req, res) => {
           name: db.database,
         },
   });
+});
+
+/** "What's new": release notes from GitHub, up to the running version. */
+systemRoutes.get('/release-notes', async (_req, res) => {
+  res.json(await getReleaseNotes());
 });
 
 /** The online server is configured through its environment file, never through the browser. */

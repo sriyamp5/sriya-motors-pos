@@ -13,7 +13,9 @@ import {
   WifiOff,
   FileUp,
   Barcode,
+  Sparkles,
 } from 'lucide-react';
+import { openWhatsNew } from '@/components/layout/WhatsNew.jsx';
 import { LABEL_SIZES } from '@shared/constants.js';
 import { buildLabelsHtml, labelPageSize } from '@/lib/labels.js';
 import { isOnlineVersion, serverVersion } from '@/lib/runtime.js';
@@ -487,6 +489,11 @@ function UpdateSettings() {
               <dt>Running version</dt>
               <dd>v{serverVersion()}</dd>
             </dl>
+            <div>
+              <Button icon={Sparkles} onClick={openWhatsNew}>
+                What's new
+              </Button>
+            </div>
             <Alert tone="info">
               This is the online version. Updates are installed on the server by your service provider, and your data is
               backed up first. Reload the page (F5) after an update to see the new version.
@@ -537,6 +544,9 @@ function UpdateSettings() {
             disabled={!status?.enabled || state === 'downloading'}
           >
             Check for updates
+          </Button>
+          <Button icon={Sparkles} onClick={openWhatsNew}>
+            What's new
           </Button>
           {state === 'downloaded' && (
             <Button variant="primary" icon={RotateCcw} onClick={() => window.desktop.updates.install()}>

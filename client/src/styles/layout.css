@@ -137,6 +137,22 @@
   color: var(--sidebar-muted);
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+/* The version opens "What's new". */
+.sidebar-version {
+  border: 0;
+  background: none;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sidebar-version:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .main {
@@ -378,4 +394,44 @@
   .auth-hero {
     display: none;
   }
+}
+
+/* ---------------------------------------------------------- What's new */
+.whats-new {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.whats-new-release {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.whats-new-release.latest {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.whats-new-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+}
+.whats-new-notes h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.whats-new-notes p {
+  margin: 4px 0;
+}
+.whats-new-notes ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.whats-new-notes li {
+  margin: 3px 0;
 }
