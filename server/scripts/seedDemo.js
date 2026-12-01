@@ -601,9 +601,9 @@ async function main() {
       const categoryId = (await tx.queryOne('SELECT id FROM categories WHERE name = ?', [category])).id;
       const brandId = (await tx.queryOne('SELECT id FROM brands WHERE name = ?', [brand]))?.id ?? null;
       const result = await tx.query(
-        `INSERT INTO products (name, part_number, barcode, category_id, brand_id, part_type, unit, cost_price, selling_price,
-                               reorder_level, rack_location, warranty_months, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO products (name, part_number, barcode, category_id, brand_id, part_type, unit, cost_price, supplier_price,
+                               selling_price, reorder_level, rack_location, warranty_months, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           name,
           partNumber,
@@ -612,6 +612,7 @@ async function main() {
           brandId,
           partType,
           unit,
+          cost,
           cost,
           price,
           reorder,

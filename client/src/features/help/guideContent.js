@@ -528,14 +528,21 @@ export const GUIDE_SECTIONS = [
             'කොටස ගැළපෙන වාහන (නිෂ්පාදකයා, මාදිලිය සහ වසර) එක් කරන්න. එවිට අයකැමියන්ට වාහනය ටයිප් කර එය සොයා ගත හැක.',
           ),
           t(
-            'Enter the **Buying price** and **Selling price**. To use a markup, type a % (for example 50) and click **Apply**: Rs. 1,000 at 50% becomes Rs. 1,500.',
-            '**Buying price** සහ **Selling price** ඇතුළත් කරන්න. මාකප් එකක් සඳහා % (උදා: 50) ටයිප් කර **Apply** ක්ලික් කරන්න: රු. 1,000 50% සමඟ රු. 1,500 වේ.',
+            'Enter the **Supplier price** (the price on the supplier\'s list). If the supplier gives a discount, type it in **Supplier discount %**. The **Buying price** is worked out for you: Rs. 1,000 with 20% becomes Rs. 800.',
+            '**Supplier price** (සැපයුම්කරුගේ ලැයිස්තුවේ මිල) ඇතුළත් කරන්න. සැපයුම්කරු වට්ටමක් දෙයි නම්, එය **Supplier discount %** හි ටයිප් කරන්න. **Buying price** ස්වයංක්‍රීයව ගණනය වේ: රු. 1,000 20% සමඟ රු. 800 වේ.',
+          ),
+          t(
+            'Type a **Markup %** (for example 25) and the **Selling price** changes straight away: Rs. 800 at 25% becomes Rs. 1,000. You can also type the selling price yourself.',
+            '**Markup %** එකක් (උදා: 25) ටයිප් කළ විගස **Selling price** වෙනස් වේ: රු. 800 25% සමඟ රු. 1,000 වේ. විකුණුම් මිල ඔබටම ටයිප් කිරීමටද හැක.',
           ),
           t(
             'Optional: a **Discount %** that is filled in on every bill, and a **Low stock alert at** level.',
             'අවශ්‍ය නම්: සෑම බිලකම ස්වයංක්‍රීයව පිරවෙන **Discount %** සහ **Low stock alert at** මට්ටම.',
           ),
-          t('Click **Save**.', '**Save** ක්ලික් කරන්න.'),
+          t(
+            'Press **Enter** or click **Save changes**. The cursor goes back to the search box, ready for the next item.',
+            '**Enter** ඔබන්න හෝ **Save changes** ක්ලික් කරන්න. කර්සරය නැවත සෙවුම් කොටුවට පැමිණේ, ඊළඟ භාණ්ඩය සෙවීමට සූදානම්ව.',
+          ),
         ],
       },
       {

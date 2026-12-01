@@ -24,6 +24,7 @@ import {
   booleanFlag,
   isoDate,
 } from './common.js';
+import { priceAfterPercent } from '../money.js';
 
 export * from './common.js';
 
@@ -165,6 +166,16 @@ const productFields = {
   partType: z.enum(Object.values(PART_TYPES), { error: 'Select a part type' }),
   unit: z.enum(Object.values(UNITS), { error: 'Select a unit' }),
   costPrice: money('Buying price'),
+  // Supplier's list price and their discount. Blank supplier price = same as the buying price.
+  supplierPrice: optionalNumber('Supplier price')
+    .refine((v) => v === null || Math.abs(Math.round(v * 100) - v * 100) < 1e-6, 'Supplier price can have at most 2 decimal places')
+    .default(null),
+  supplierDiscountPercent: optionalNumber('Supplier discount %', { min: 0, max: 100 })
+    .refine(
+      (v) => v === null || Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+      'Supplier discount % can have at most 2 decimals',
+    )
+    .transform((v) => v ?? 0),
   sellingPrice: money('Selling price', { min: 0.01 }),
   // Default discount applied when the item is added to a bill (blank = 0).
   discountPercent: optionalNumber('Discount %', { min: 0, max: MAX_DISCOUNT_PERCENT })
@@ -180,15 +191,31 @@ const productFields = {
   fitments: z.array(fitmentSchema).max(50, 'Too many vehicle fitments').default([]),
 };
 
-export const createProductSchema = z.object({
-  ...productFields,
-  openingStock: requiredInteger('Opening stock', { min: 0, max: 1_000_000 }),
-});
+/**
+ * The buying price always follows from the supplier price and discount, so the
+ * three values can never disagree. Without a supplier price (older screens, the
+ * catalogue import) the buying price is taken as the supplier price with no discount.
+ */
+const withSupplierPricing = (data) => {
+  if (data.supplierPrice === null) {
+    return { ...data, supplierPrice: data.costPrice, supplierDiscountPercent: 0 };
+  }
+  return { ...data, costPrice: priceAfterPercent(data.supplierPrice, data.supplierDiscountPercent) };
+};
 
-export const updateProductSchema = z.object({
-  ...productFields,
-  isActive: booleanFlag.default(true),
-});
+export const createProductSchema = z
+  .object({
+    ...productFields,
+    openingStock: requiredInteger('Opening stock', { min: 0, max: 1_000_000 }),
+  })
+  .transform(withSupplierPricing);
+
+export const updateProductSchema = z
+  .object({
+    ...productFields,
+    isActive: booleanFlag.default(true),
+  })
+  .transform(withSupplierPricing);
 
 export const stockAdjustmentSchema = z.object({
   productId: requiredId('Item'),

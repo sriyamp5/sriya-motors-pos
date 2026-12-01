@@ -184,6 +184,16 @@
   background: var(--surface-2);
   color: var(--text-3);
 }
+/* Worked-out values (e.g. buying price from supplier price and discount). */
+.input[readonly] {
+  background: var(--surface-2);
+  font-weight: 600;
+  cursor: default;
+}
+.input[readonly]:focus {
+  border-color: var(--border);
+  box-shadow: none;
+}
 .has-error .input,
 .has-error .select,
 .has-error .textarea {

@@ -248,6 +248,57 @@ test('goods received increase stock and update prices', async () => {
   assert.equal(grn.data.balance, null);
 });
 
+test('supplier price and supplier discount set the buying price', async () => {
+  const categories = await api('GET', '/categories/options', { token: adminToken });
+  const body = {
+    name: 'Supplier Discount Test Pad',
+    categoryId: categories.data[0].id,
+    partType: 'AFTERMARKET',
+    unit: 'PCS',
+    costPrice: 1000,
+    sellingPrice: 1300,
+    openingStock: 0,
+    reorderLevel: 0,
+  };
+  // Without a supplier price (older screens, import): supplier price = buying price, no discount.
+  const plain = await api('POST', '/products', { token: adminToken, body });
+  assert.equal(plain.status, 201, JSON.stringify(plain.data));
+  assert.equal(plain.data.supplierPrice, 1000);
+  assert.equal(plain.data.supplierDiscountPercent, 0);
+
+  // 1000 less 20% = 800; the server works the buying price out itself.
+  const updated = await api('PUT', `/products/${plain.data.id}`, {
+    token: adminToken,
+    body: { ...body, costPrice: 999, supplierPrice: 1000, supplierDiscountPercent: 20, isActive: true },
+  });
+  assert.equal(updated.status, 200, JSON.stringify(updated.data));
+  assert.equal(updated.data.costPrice, 800);
+  assert.equal(updated.data.supplierPrice, 1000);
+  assert.equal(updated.data.supplierDiscountPercent, 20);
+  assert.equal(updated.data.supplierDiscountAmount, 200);
+
+  const asCashier = await api('GET', `/products/${plain.data.id}`, { token: cashierToken });
+  assert.equal(asCashier.data.supplierPrice, undefined, 'cashiers do not see supplier prices');
+
+  // Receiving at the same buying price keeps the supplier price and discount.
+  const grn = (unitCost) =>
+    api('POST', '/purchases', {
+      token: adminToken,
+      body: { supplierId, purchaseDate: today(), items: [{ productId: plain.data.id, quantity: 1, unitCost }] },
+    });
+  assert.equal((await grn(800)).status, 201);
+  let product = await api('GET', `/products/${plain.data.id}`, { token: adminToken });
+  assert.equal(product.data.supplierPrice, 1000);
+  assert.equal(product.data.supplierDiscountPercent, 20);
+
+  // A new buying price becomes the supplier price with no discount.
+  assert.equal((await grn(850)).status, 201);
+  product = await api('GET', `/products/${plain.data.id}`, { token: adminToken });
+  assert.equal(product.data.costPrice, 850);
+  assert.equal(product.data.supplierPrice, 850);
+  assert.equal(product.data.supplierDiscountPercent, 0);
+});
+
 test('supplier payments: amount to pay, paid now, later payments and the report', async () => {
   // Its own item, so the stock counts checked by the other tests stay the same.
   const categories = await api('GET', '/categories/options', { token: adminToken });

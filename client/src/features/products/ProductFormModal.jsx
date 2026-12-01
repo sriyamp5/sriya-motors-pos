@@ -2,7 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Percent, ScanBarcode } from 'lucide-react';
 import { createProductSchema, updateProductSchema } from '@shared/schemas/index.js';
 import { PART_TYPE_LABELS, UNIT_LABELS } from '@shared/constants.js';
-import { formatMoney, fromCents, markupPercent, percentOf, priceFromMarkup, toCents } from '@shared/money.js';
+import {
+  formatMoney,
+  fromCents,
+  markupPercent,
+  percentOf,
+  priceAfterPercent,
+  priceFromMarkup,
+  toCents,
+} from '@shared/money.js';
 import { api } from '@/api/client.js';
 import { useForm } from '@/hooks/useForm.js';
 import { useOptions } from '@/hooks/useOptions.js';
@@ -28,6 +36,8 @@ const EMPTY = {
   brandId: '',
   partType: 'AFTERMARKET',
   unit: 'PCS',
+  supplierPrice: '',
+  supplierDiscountPercent: '0',
   costPrice: '',
   sellingPrice: '',
   discountPercent: '0',
@@ -49,6 +59,8 @@ const toFormValues = (p) => ({
   brandId: p.brandId ? String(p.brandId) : '',
   partType: p.partType,
   unit: p.unit,
+  supplierPrice: String(p.supplierPrice ?? p.costPrice ?? ''),
+  supplierDiscountPercent: String(Number(p.supplierDiscountPercent ?? 0)),
   costPrice: String(p.costPrice ?? ''),
   sellingPrice: String(p.sellingPrice),
   discountPercent: String(Number(p.discountPercent ?? 0)),
@@ -175,10 +187,52 @@ export function ProductFormModal({ open, productId, initialBarcode = '', onClose
     onSaved?.(saved);
   });
 
-  const applyMarkup = () => {
-    if (!values.costPrice || markupInput === '') return;
-    setValue('sellingPrice', String(priceFromMarkup(values.costPrice, markupInput)));
+  // Enter in any box saves the item, the same as clicking Save. The barcode box is
+  // skipped (a scanner ends every code with Enter) and so are notes, where Enter is a new line.
+  const onFormKeyDown = (event) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    if (target.dataset.scanner === 'ignore' || form.submitting) return;
+    submit();
   };
+
+  // Selling price from a markup on the buying price, e.g. 800 + 25% = 1000.
+  const sellingFromMarkup = (cost, percent) =>
+    Number(cost) > 0 && percent !== '' && Number.isFinite(Number(percent))
+      ? String(priceFromMarkup(cost, percent))
+      : null;
+
+  /** Typing a markup changes the selling price straight away. */
+  const changeMarkup = (raw) => {
+    const percent = raw.replace(/[^\d.]/g, '');
+    setMarkupInput(percent);
+    const price = sellingFromMarkup(values.costPrice, percent);
+    if (price !== null) setValue('sellingPrice', price);
+  };
+
+  /**
+   * Supplier price or supplier discount changed: the buying price is worked out
+   * again (1000 less 20% = 800). A markup typed in this form keeps applying.
+   */
+  const changeSupplierPricing = (field, raw) => {
+    const value = raw.replace(/[^\d.]/g, '');
+    const next = { supplierPrice: values.supplierPrice, supplierDiscountPercent: values.supplierDiscountPercent, [field]: value };
+    setValue(field, value);
+    const cost =
+      next.supplierPrice === '' || !Number.isFinite(Number(next.supplierPrice))
+        ? ''
+        : String(priceAfterPercent(next.supplierPrice, Number(next.supplierDiscountPercent) || 0));
+    setValue('costPrice', cost);
+    const price = sellingFromMarkup(cost, markupInput);
+    if (price !== null) setValue('sellingPrice', price);
+  };
+
+  const supplierSaving =
+    Number(values.supplierPrice) > 0 && Number(values.supplierDiscountPercent) > 0
+      ? fromCents(toCents(values.supplierPrice) - toCents(values.costPrice))
+      : null;
 
   return (
     <Modal
@@ -206,7 +260,7 @@ export function ProductFormModal({ open, productId, initialBarcode = '', onClose
       {loading ? (
         <Loader />
       ) : (
-        <form className="stack" onSubmit={submit} noValidate>
+        <form className="stack" onSubmit={submit} onKeyDown={onFormKeyDown} noValidate>
           <div className="form-section-title">Item details</div>
           <div className="grid-3">
             <TextInput
@@ -254,28 +308,84 @@ export function ProductFormModal({ open, productId, initialBarcode = '', onClose
 
           <div className="form-section-title">Pricing</div>
           <div className="grid-3">
-            <MoneyInput label="Buying price" required {...form.bind('costPrice')} />
+            <MoneyInput
+              label="Supplier price"
+              required
+              name="supplierPrice"
+              value={values.supplierPrice}
+              onChange={(e) => changeSupplierPricing('supplierPrice', e.target.value)}
+              // The buying price is worked out from this box, so its error is shown here.
+              error={errors.supplierPrice || (errors.costPrice && 'Supplier price is required')}
+              hint="Price on the supplier's list, before their discount."
+            />
             <div className="field">
-              <span className="field-label">Markup %</span>
-              <div className="row">
-                <div className="input-group grow">
-                  <Percent size={14} />
-                  <input
-                    className="input input-num"
-                    inputMode="decimal"
-                    placeholder={markup != null ? String(markup) : '50'}
-                    value={markupInput}
-                    onChange={(e) => setMarkupInput(e.target.value.replace(/[^\d.]/g, ''))}
-                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), applyMarkup())}
-                  />
-                </div>
-                <Button onClick={applyMarkup} disabled={!values.costPrice || markupInput === ''}>
-                  Apply
-                </Button>
+              <label className="field-label" htmlFor="supplier-discount-percent">
+                Supplier discount %
+              </label>
+              <div className="input-group">
+                <Percent size={14} />
+                <input
+                  id="supplier-discount-percent"
+                  className="input input-num"
+                  inputMode="decimal"
+                  placeholder="0"
+                  autoComplete="off"
+                  value={values.supplierDiscountPercent}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => changeSupplierPricing('supplierDiscountPercent', e.target.value)}
+                  aria-invalid={Boolean(errors.supplierDiscountPercent)}
+                />
               </div>
-              <span className="field-hint">Calculates the selling price from the buying price.</span>
+              {errors.supplierDiscountPercent ? (
+                <span className="field-error">{errors.supplierDiscountPercent}</span>
+              ) : (
+                <span className="field-hint">
+                  {supplierSaving != null
+                    ? `Supplier gives ${formatMoney(supplierSaving)} off each unit.`
+                    : 'Discount the supplier gives you. 0 = none.'}
+                </span>
+              )}
             </div>
-            <MoneyInput label="Selling price" required {...form.bind('sellingPrice')} />
+            <MoneyInput
+              label="Buying price"
+              name="costPrice"
+              value={values.costPrice}
+              readOnly
+              tabIndex={-1}
+              hint="Supplier price less the supplier discount."
+            />
+          </div>
+          <div className="grid-3">
+            <div className="field">
+              <label className="field-label" htmlFor="markup-percent">
+                Markup %
+              </label>
+              <div className="input-group">
+                <Percent size={14} />
+                <input
+                  id="markup-percent"
+                  className="input input-num"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder={markup != null ? String(markup) : '50'}
+                  value={markupInput}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => changeMarkup(e.target.value)}
+                  disabled={!(Number(values.costPrice) > 0)}
+                />
+              </div>
+              <span className="field-hint">Type a markup to set the selling price from the buying price.</span>
+            </div>
+            <MoneyInput
+              label="Selling price"
+              required
+              {...form.bind('sellingPrice')}
+              onChange={(e) => {
+                // A price typed by hand replaces the markup typed above.
+                setMarkupInput('');
+                setValue('sellingPrice', e.target.value);
+              }}
+            />
           </div>
           <div className="row-wrap">
             {markup != null && (
@@ -381,7 +491,6 @@ export function ProductFormModal({ open, productId, initialBarcode = '', onClose
           ))}
 
           <TextArea label="Notes" rows={2} placeholder="Optional description" {...form.bind('description')} />
-          <button type="submit" hidden />
         </form>
       )}
     </Modal>

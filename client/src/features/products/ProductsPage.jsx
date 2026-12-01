@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, Pencil, History, Package, Power, Trash2, MapPin, Barcode } from 'lucide-react';
 import { PART_TYPE_LABELS } from '@shared/constants.js';
 import { api } from '@/api/client.js';
@@ -60,6 +60,17 @@ export function ProductsPage() {
   const [labels, setLabels] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const debouncedSearch = useDebounce(search);
+  const searchRef = useRef(null);
+
+  // After the item dialog closes, the cursor goes back to the search box (text selected),
+  // so the next item can be searched straight away without the mouse.
+  const closeEditor = () => {
+    setEditing(null);
+    setTimeout(() => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    }, 0);
+  };
 
   const [categories] = useOptions('/categories');
   const [makes] = useOptions('/vehicle-makes');
@@ -247,6 +258,7 @@ export function ProductsPage() {
       <div className="card">
         <div className="toolbar">
           <SearchInput
+            ref={searchRef}
             value={search}
             onChange={(v) => {
               setSearch(v);
@@ -330,9 +342,9 @@ export function ProductsPage() {
         <ProductFormModal
           open
           productId={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
+          onClose={closeEditor}
           onSaved={() => {
-            setEditing(null);
+            closeEditor();
             reload();
           }}
         />

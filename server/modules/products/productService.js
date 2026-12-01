@@ -4,11 +4,11 @@ import { camelize, camelizeAll, likeContains, offsetOf } from '../../core/sql.js
 import { recordAudit } from '../audit/auditService.js';
 import { applyStockChange } from '../stock/stockLedger.js';
 import { ROLES, STOCK_MOVEMENT_TYPES } from '../../../shared/constants.js';
-import { markupPercent } from '../../../shared/money.js';
+import { fromCents, markupPercent, toCents } from '../../../shared/money.js';
 
 const PRODUCT_SELECT = `
   SELECT p.id, p.item_code, p.barcode, p.name, p.part_number, p.category_id, p.brand_id,
-         p.part_type, p.unit, p.cost_price, p.selling_price, p.discount_percent, p.stock_qty, p.reorder_level,
+         p.part_type, p.unit, p.cost_price, p.supplier_price, p.supplier_discount_percent, p.selling_price, p.discount_percent, p.stock_qty, p.reorder_level,
          p.rack_location, p.warranty_months, p.description, p.is_active, p.created_at, p.updated_at,
          c.name AS category_name, b.name AS brand_name,
          (SELECT GROUP_CONCAT(DISTINCT CONCAT(mk.name, ' ', vm.name) ORDER BY mk.name, vm.name SEPARATOR ', ')
@@ -26,8 +26,11 @@ export function presentProduct(row, role) {
   product.isLowStock = product.stockQty <= product.reorderLevel;
   if (role === ROLES.ADMIN) {
     product.markupPercent = markupPercent(product.costPrice, product.sellingPrice);
+    product.supplierDiscountAmount = fromCents(toCents(product.supplierPrice) - toCents(product.costPrice));
   } else {
     delete product.costPrice;
+    delete product.supplierPrice;
+    delete product.supplierDiscountPercent;
   }
   return product;
 }
@@ -155,6 +158,8 @@ const editableColumns = (data) => [
   data.partType,
   data.unit,
   data.costPrice,
+  data.supplierPrice ?? data.costPrice,
+  data.supplierDiscountPercent ?? 0,
   data.sellingPrice,
   data.discountPercent ?? 0,
   data.reorderLevel,
@@ -167,9 +172,9 @@ export async function createProduct(actor, data) {
   const productId = await transaction(async (tx) => {
     const result = await tx.query(
       `INSERT INTO products
-         (name, part_number, barcode, category_id, brand_id, part_type, unit, cost_price, selling_price,
-          discount_percent, reorder_level, rack_location, warranty_months, description, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (name, part_number, barcode, category_id, brand_id, part_type, unit, cost_price, supplier_price,
+          supplier_discount_percent, selling_price, discount_percent, reorder_level, rack_location, warranty_months, description, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...editableColumns(data), actor.id],
     );
     const id = result.insertId;
@@ -194,7 +199,11 @@ export async function createProduct(actor, data) {
         entityType: 'product',
         entityId: id,
         summary: `Added item "${data.name}"`,
-        details: { costPrice: data.costPrice, sellingPrice: data.sellingPrice, openingStock: data.openingStock },
+        details: {
+          costPrice: data.costPrice,
+          supplierPrice: data.supplierPrice,
+          supplierDiscountPercent: data.supplierDiscountPercent,
+          sellingPrice: data.sellingPrice, openingStock: data.openingStock },
       },
       tx,
     );
@@ -214,7 +223,7 @@ export async function updateProduct(actor, id, data) {
     await tx.query(
       `UPDATE products
           SET name = ?, part_number = ?, barcode = ?, category_id = ?, brand_id = ?, part_type = ?, unit = ?,
-              cost_price = ?, selling_price = ?, discount_percent = ?, reorder_level = ?, rack_location = ?,
+              cost_price = ?, supplier_price = ?, supplier_discount_percent = ?, selling_price = ?, discount_percent = ?, reorder_level = ?, rack_location = ?,
               warranty_months = ?,
               description = ?, is_active = ?
         WHERE id = ?`,

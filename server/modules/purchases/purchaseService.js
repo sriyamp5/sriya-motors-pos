@@ -205,9 +205,19 @@ export async function createPurchase(actor, data) {
         ],
       );
 
+      // Same buying price as before: the supplier price and discount stay as they are.
+      // A new buying price becomes the supplier price with no discount, so the three
+      // values always agree. MySQL applies these assignments left to right, so the
+      // supplier columns must come before cost_price is changed.
       await tx.query(
-        'UPDATE products SET cost_price = ?, selling_price = COALESCE(?, selling_price), is_active = 1 WHERE id = ?',
-        [item.unitCost, item.sellingPrice, item.productId],
+        `UPDATE products
+            SET supplier_price = IF(cost_price = ?, supplier_price, ?),
+                supplier_discount_percent = IF(cost_price = ?, supplier_discount_percent, 0),
+                cost_price = ?,
+                selling_price = COALESCE(?, selling_price),
+                is_active = 1
+          WHERE id = ?`,
+        [item.unitCost, item.unitCost, item.unitCost, item.unitCost, item.sellingPrice, item.productId],
       );
     }
 

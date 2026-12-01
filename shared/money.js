@@ -51,6 +51,9 @@ export const lineNetTotal = (quantity, unitPrice, discount = 0) =>
 /** Rupee amount of a percentage discount on an amount, rounded to the cent. */
 export const percentOf = (amount, percent) => fromCents((toCents(amount) * (Number(percent) || 0)) / 100);
 
+/** Buying price after the supplier's percentage discount, e.g. 1000 with 20% = 800. */
+export const priceAfterPercent = (amount, percent) => fromCents(toCents(amount) - toCents(percentOf(amount, percent)));
+
 /** Markup of a selling price over its cost, as a percentage. */
 export function markupPercent(costPrice, sellingPrice) {
   const cost = Number(costPrice) || 0;
