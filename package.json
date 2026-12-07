@@ -1,7 +1,7 @@
 {
   "name": "sriya-motors-pos",
   "productName": "Sriya Motors POS",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Point of sale and inventory system for Sriya Motors (Pvt) Ltd vehicle spare parts shop.",
   "author": "Sriya Motors (Pvt) Ltd",
   "private": true,
