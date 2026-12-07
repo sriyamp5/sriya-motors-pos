@@ -780,3 +780,11 @@
     max-height: none;
   }
 }
+
+/* Manual bills */
+.strike {
+  text-decoration: line-through;
+}
+.manual-bill-lines td {
+  vertical-align: top;
+}

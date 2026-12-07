@@ -615,6 +615,80 @@ test('reorder list and not-selling report are admin-only and consistent', async 
   assert.equal((await api('GET', '/reports/non-moving', { token: cashierToken })).status, 403);
 });
 
+test('manual bills are typed by hand and kept apart from sales', async () => {
+  const range = `from=${today()}&to=${today()}`;
+  const salesBefore = await api('GET', `/reports/sales-summary?${range}`, { token: adminToken });
+  const historyBefore = await api('GET', `/sales?${range}`, { token: adminToken });
+  const stockBefore = await api('GET', `/products/${productId}`, { token: adminToken });
+
+  const body = {
+    clientRef: 'manual-test-0001',
+    customerName: 'Kamal',
+    customerPhone: '0771234567',
+    vehicleNo: 'CAB-1234',
+    paymentMethod: 'CASH',
+    amountTendered: 5000,
+    billDiscount: 100,
+    items: [
+      { itemName: 'Head lamp (Hiace)', partNumber: 'HL-200', quantity: 2, unitPrice: 1500, discount: 200 },
+      { itemName: 'Fitting charge', quantity: 1, unitPrice: 500 },
+    ],
+  };
+  const invalid = await api('POST', '/manual-bills', {
+    token: cashierToken,
+    body: { ...body, items: [{ itemName: '', quantity: 0, unitPrice: '' }] },
+  });
+  assert.equal(invalid.status, 422);
+
+  // A cashier can make one: 3000 - 200 + 500 - 100 = 3200, change 1800.
+  const bill = await api('POST', '/manual-bills', { token: cashierToken, body });
+  assert.equal(bill.status, 201, JSON.stringify(bill.data));
+  assert.match(bill.data.billNo, /^MB-\d{6}$/);
+  assert.equal(bill.data.invoiceNo, bill.data.billNo, 'printable with the normal receipt');
+  assert.equal(bill.data.totalAmount, 3200);
+  assert.equal(bill.data.changeAmount, 1800);
+  assert.equal(bill.data.items.length, 2);
+  assert.equal(bill.data.items[0].lineTotal, 2800);
+
+  const again = await api('POST', '/manual-bills', { token: cashierToken, body });
+  assert.equal(again.data.id, bill.data.id, 'a repeated request does not create a second bill');
+
+  // Sales, sales history and stock are not touched.
+  const salesAfter = await api('GET', `/reports/sales-summary?${range}`, { token: adminToken });
+  assert.deepEqual(salesAfter.data.totals, salesBefore.data.totals);
+  const historyAfter = await api('GET', `/sales?${range}`, { token: adminToken });
+  assert.equal(historyAfter.data.total, historyBefore.data.total);
+  const stockAfter = await api('GET', `/products/${productId}`, { token: adminToken });
+  assert.equal(stockAfter.data.stockQty, stockBefore.data.stockQty);
+
+  const list = await api('GET', `/manual-bills?search=head%20lamp`, { token: cashierToken });
+  assert.equal(list.data.total, 1);
+
+  // The report is admin-only and has its own totals.
+  assert.equal((await api('GET', `/manual-bills/report?${range}`, { token: cashierToken })).status, 403);
+  let report = await api('GET', `/manual-bills/report?${range}`, { token: adminToken });
+  assert.equal(report.status, 200, JSON.stringify(report.data));
+  assert.equal(report.data.totals.billCount, 1);
+  assert.equal(report.data.totals.total, 3200);
+  assert.equal(report.data.totals.discounts, 300);
+  assert.equal(report.data.items.length, 2);
+
+  // Only an admin cancels; a cancelled bill leaves the totals.
+  assert.equal(
+    (await api('POST', `/manual-bills/${bill.data.id}/cancel`, { token: cashierToken, body: { reason: 'x' } })).status,
+    403,
+  );
+  const cancelled = await api('POST', `/manual-bills/${bill.data.id}/cancel`, {
+    token: adminToken,
+    body: { reason: 'Typed wrong price' },
+  });
+  assert.equal(cancelled.status, 200, JSON.stringify(cancelled.data));
+  assert.equal(cancelled.data.status, 'CANCELLED');
+  report = await api('GET', `/manual-bills/report?${range}`, { token: adminToken });
+  assert.equal(report.data.totals.billCount, 0);
+  assert.equal(report.data.totals.cancelledCount, 1);
+});
+
 test('items with history cannot be deleted, only deactivated', async () => {
   const del = await api('DELETE', `/products/${productId}`, { token: adminToken });
   assert.equal(del.status, 409);

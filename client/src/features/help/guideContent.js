@@ -23,6 +23,7 @@ import {
   History,
   Settings,
   Sparkles,
+  FilePen,
 } from 'lucide-react';
 import { ROLES } from '@shared/constants.js';
 
@@ -362,6 +363,47 @@ export const GUIDE_SECTIONS = [
     ],
   },
   {
+    id: 'manual-bills',
+    group: 'after',
+    roles: ALL,
+    icon: FilePen,
+    title: t('Manual bills', 'අතින් ලියන බිල්පත්'),
+    intro: t(
+      'For goods that are not items in the system yet. You type the item, price and discount by hand.',
+      'පද්ධතියේ තවම නැති භාණ්ඩ සඳහා. භාණ්ඩය, මිල සහ වට්ටම ඔබ අතින් ටයිප් කරයි.',
+    ),
+    blocks: [
+      {
+        type: 'steps',
+        items: [
+          t(
+            'Open **Manual bills** and click **New manual bill**.',
+            '**Manual bills** විවෘත කර **New manual bill** ක්ලික් කරන්න.',
+          ),
+          t(
+            'Optional: type the customer name, phone and vehicle number.',
+            'අවශ්‍ය නම්: පාරිභෝගිකයාගේ නම, දුරකථනය සහ වාහන අංකය ටයිප් කරන්න.',
+          ),
+          t(
+            'On each line type the **Item name**, **Qty**, **Price** and any **Discount** in rupees. Press **Enter** in the price box to go to the next line.',
+            'සෑම පේළියකම **Item name**, **Qty**, **Price** සහ ඇත්නම් රුපියල් වලින් **Discount** ටයිප් කරන්න. ඊළඟ පේළියට යාමට මිල කොටුවේ **Enter** ඔබන්න.',
+          ),
+          t(
+            'Choose **Cash** or **Card**, add a bill discount if needed, then click **Save & print**.',
+            '**Cash** හෝ **Card** තෝරන්න, අවශ්‍ය නම් බිල් වට්ටමක් එක් කර **Save & print** ක්ලික් කරන්න.',
+          ),
+        ],
+      },
+      {
+        type: 'note',
+        text: t(
+          'Manual bills get their own numbers (MB-000001). They do not change stock and do not appear in Sales history. To print one again, open it in **Manual bills** and click **Reprint**. Only an admin can cancel a manual bill.',
+          'අතින් ලියන බිල්පත් වලට වෙනම අංක ලැබේ (MB-000001). ඒවා තොගය වෙනස් නොකරන අතර Sales history හි නොපෙන්වයි. නැවත මුද්‍රණය කිරීමට **Manual bills** හි එය විවෘත කර **Reprint** ක්ලික් කරන්න. අතින් ලියන බිලක් අවලංගු කළ හැක්කේ පරිපාලකයෙකුට පමණි.',
+        ),
+      },
+    ],
+  },
+  {
     id: 'customers',
     group: 'after',
     roles: ALL,
@@ -528,7 +570,7 @@ export const GUIDE_SECTIONS = [
             'කොටස ගැළපෙන වාහන (නිෂ්පාදකයා, මාදිලිය සහ වසර) එක් කරන්න. එවිට අයකැමියන්ට වාහනය ටයිප් කර එය සොයා ගත හැක.',
           ),
           t(
-            'Enter the **Supplier price** (the price on the supplier\'s list). If the supplier gives a discount, type it in **Supplier discount %**. The **Buying price** is worked out for you: Rs. 1,000 with 20% becomes Rs. 800.',
+            "Enter the **Supplier price** (the price on the supplier's list). If the supplier gives a discount, type it in **Supplier discount %**. The **Buying price** is worked out for you: Rs. 1,000 with 20% becomes Rs. 800.",
             '**Supplier price** (සැපයුම්කරුගේ ලැයිස්තුවේ මිල) ඇතුළත් කරන්න. සැපයුම්කරු වට්ටමක් දෙයි නම්, එය **Supplier discount %** හි ටයිප් කරන්න. **Buying price** ස්වයංක්‍රීයව ගණනය වේ: රු. 1,000 20% සමඟ රු. 800 වේ.',
           ),
           t(
@@ -723,6 +765,13 @@ export const GUIDE_SECTIONS = [
             t(
               'How much have we paid suppliers, and what is still owed?',
               'සැපයුම්කරුවන්ට කොපමණ ගෙවා ඇත්ද, තවම කොපමණ ගෙවිය යුතුද?',
+            ),
+          ],
+          [
+            t('**Manual bills**', '**Manual bills**'),
+            t(
+              'How much was billed by hand, and which typed items sold? Kept apart from sales and profit.',
+              'අතින් ටයිප් කළ බිල්පත් කොපමණද, විකුණුණු භාණ්ඩ මොනවාද? විකුණුම් සහ ලාභයෙන් වෙන්ව තබා ඇත.',
             ),
           ],
         ],

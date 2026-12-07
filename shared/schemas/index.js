@@ -168,7 +168,10 @@ const productFields = {
   costPrice: money('Buying price'),
   // Supplier's list price and their discount. Blank supplier price = same as the buying price.
   supplierPrice: optionalNumber('Supplier price')
-    .refine((v) => v === null || Math.abs(Math.round(v * 100) - v * 100) < 1e-6, 'Supplier price can have at most 2 decimal places')
+    .refine(
+      (v) => v === null || Math.abs(Math.round(v * 100) - v * 100) < 1e-6,
+      'Supplier price can have at most 2 decimal places',
+    )
     .default(null),
   supplierDiscountPercent: optionalNumber('Supplier discount %', { min: 0, max: 100 })
     .refine(
@@ -314,6 +317,45 @@ export const createSaleSchema = z
       }
     }
   });
+
+/* -------------------------------------------------------- Manual bills --- */
+
+/**
+ * A bill typed by hand for goods that are not items in the system. Every line
+ * is free text; nothing is checked against stock and no buying price is kept.
+ */
+export const manualBillItemSchema = z
+  .object({
+    itemName: requiredText('Item name', 150),
+    partNumber: optionalText('Part number', 60),
+    quantity: requiredInteger('Quantity', { min: 1, max: 100_000 }),
+    unitPrice: money('Price', { min: 0.01 }),
+    discount: money('Discount').default(0),
+  })
+  .refine((l) => Math.round(l.discount * 100) <= Math.round(l.unitPrice * 100) * l.quantity, {
+    path: ['discount'],
+    message: 'Discount cannot be more than the line amount',
+  });
+
+export const createManualBillSchema = z.object({
+  items: z.array(manualBillItemSchema).min(1, 'Add at least one item').max(100, 'Too many lines on one bill'),
+  billDiscount: money('Bill discount').default(0),
+  paymentMethod: z.enum([PAYMENT_METHODS.CASH, PAYMENT_METHODS.CARD], { error: 'Select cash or card' }),
+  amountTendered: money('Amount received').default(0),
+  cardReference: optionalText('Card reference', 40),
+  customerName: optionalText('Customer name', 150),
+  customerPhone: phoneNumber('Customer phone'),
+  vehicleNo: optionalText('Vehicle number', 20),
+  notes: optionalText('Notes', 255),
+  clientRef: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{8,40}$/, 'Invalid bill reference')
+    .optional(),
+});
+
+export const cancelManualBillSchema = z.object({
+  reason: requiredText('Reason', 255),
+});
 
 /* ------------------------------------------------------------- Returns --- */
 

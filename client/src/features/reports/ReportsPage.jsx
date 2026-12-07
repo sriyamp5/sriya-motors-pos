@@ -10,6 +10,8 @@ import {
   ShoppingCart,
   PackageX,
   Wallet,
+  FilePen,
+  Ban,
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi.js';
 import { formatDate, formatDateTime, formatMoney, todayIso, daysAgoIso, firstOfMonthIso } from '@/lib/format.js';
@@ -649,6 +651,131 @@ function SupplierPayments({ range }) {
   );
 }
 
+/**
+ * Bills typed by hand (Manual bills). Kept apart from every other report: no
+ * buying price is known for these goods, so there is no cost or profit here, and
+ * none of these amounts are in the sales and profit figures.
+ */
+function ManualBillReport({ range }) {
+  const [view, setView] = useState('days');
+  const { data, loading, error, reload } = useApi('/manual-bills/report', range);
+  const t = data?.totals;
+  return (
+    <div className="stack">
+      {t && (
+        <div className="grid-4">
+          <StatCard icon={FilePen} label="Manual bills" value={formatMoney(t.total)} sub={`${t.billCount} bills`} />
+          <StatCard
+            icon={Tag}
+            tone="warning"
+            label="Discounts given"
+            value={formatMoney(t.discounts)}
+            sub={`Before discounts ${formatMoney(t.subtotal)}`}
+          />
+          <StatCard
+            icon={Boxes}
+            tone="accent"
+            label="Cash / Card"
+            value={formatMoney(t.cash)}
+            sub={`${formatMoney(t.card)} card`}
+          />
+          <StatCard
+            icon={Ban}
+            label="Cancelled"
+            value={t.cancelledCount}
+            sub={`${formatMoney(t.cancelledTotal)} not counted`}
+          />
+        </div>
+      )}
+      <p className="small muted" style={{ margin: 0 }}>
+        Not included in Sales &amp; profit or any other report. Items are typed by hand, so there is no buying price or
+        profit.
+      </p>
+      <div className="segmented" style={{ alignSelf: 'flex-start' }}>
+        <button className={view === 'days' ? 'active' : ''} onClick={() => setView('days')}>
+          By day
+        </button>
+        <button className={view === 'items' ? 'active' : ''} onClick={() => setView('items')}>
+          By item
+        </button>
+      </div>
+      {view === 'days' ? (
+        <ReportTable
+          rows={data?.days}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          csvName={`manual-bills-${range.from}-to-${range.to}.csv`}
+          csvColumns={[
+            { header: 'Date', value: (r) => r.day },
+            { header: 'Bills', value: (r) => r.billCount },
+            { header: 'Before discounts', value: (r) => r.subtotal },
+            { header: 'Discounts', value: (r) => r.discounts },
+            { header: 'Total', value: (r) => r.total },
+            { header: 'Cash', value: (r) => r.cash },
+            { header: 'Card', value: (r) => r.card },
+          ]}
+          columns={[
+            { key: 'day', header: 'Date', render: (r) => formatDate(r.day) },
+            {
+              key: 'bills',
+              header: 'Bills',
+              align: 'right',
+              render: (r) => <span className="num">{r.billCount}</span>,
+            },
+            { key: 'subtotal', header: 'Before discounts', ...moneyCell('subtotal') },
+            { key: 'discounts', header: 'Discounts', ...moneyCell('discounts') },
+            { key: 'cash', header: 'Cash', ...moneyCell('cash') },
+            { key: 'card', header: 'Card', ...moneyCell('card') },
+            { key: 'total', header: 'Total', ...moneyCell('total', 'strong') },
+          ]}
+        />
+      ) : (
+        <ReportTable
+          rows={data?.items}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          csvName={`manual-bill-items-${range.from}-to-${range.to}.csv`}
+          csvColumns={[
+            { header: 'Item (typed)', value: (r) => r.itemName },
+            { header: 'Part number', value: (r) => r.partNumber ?? '' },
+            { header: 'Quantity', value: (r) => r.quantity },
+            { header: 'Bills', value: (r) => r.billCount },
+            { header: 'Amount', value: (r) => r.amount },
+            { header: 'Last sold', value: (r) => r.lastSold },
+          ]}
+          columns={[
+            {
+              key: 'name',
+              header: 'Item (typed by hand)',
+              render: (r) => (
+                <div>
+                  <div className="strong">{r.itemName}</div>
+                  {r.partNumber && <div className="small muted">{r.partNumber}</div>}
+                </div>
+              ),
+            },
+            { key: 'qty', header: 'Qty', align: 'right', render: (r) => <span className="num">{r.quantity}</span> },
+            {
+              key: 'bills',
+              header: 'Bills',
+              align: 'right',
+              render: (r) => <span className="num">{r.billCount}</span>,
+            },
+            {
+              key: 'last',
+              header: 'Last sold',
+              render: (r) => <span className="nowrap">{formatDateTime(r.lastSold)}</span>,
+            },
+            { key: 'amount', header: 'Amount', ...moneyCell('amount', 'strong') },
+          ]}
+        />
+      )}
+    </div>
+  );
+}
+
 const TABS = [
   { value: 'sales', label: 'Sales & profit', icon: Receipt },
   { value: 'items', label: 'Profit by item', icon: TrendingUp },
@@ -658,6 +785,7 @@ const TABS = [
   { value: 'reorder', label: 'Reorder list', icon: ShoppingCart },
   { value: 'nonMoving', label: 'Not selling', icon: PackageX },
   { value: 'supplierPay', label: 'Supplier payments', icon: Wallet },
+  { value: 'manualBills', label: 'Manual bills', icon: FilePen },
 ];
 
 /** Tabs that show current stock rather than a date range. */
@@ -718,6 +846,7 @@ export function ReportsPage() {
         {tab === 'reorder' && <ReorderList />}
         {tab === 'nonMoving' && <NonMovingStock />}
         {tab === 'supplierPay' && <SupplierPayments range={range} />}
+        {tab === 'manualBills' && <ManualBillReport range={range} />}
       </div>
     </div>
   );

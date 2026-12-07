@@ -22,6 +22,7 @@ import { customerRoutes } from './modules/customers/customerRoutes.js';
 import { productRoutes, stockRoutes } from './modules/products/productRoutes.js';
 import { purchaseRoutes } from './modules/purchases/purchaseRoutes.js';
 import { saleRoutes, returnRoutes } from './modules/sales/saleRoutes.js';
+import { manualBillRoutes } from './modules/manualBills/manualBillRoutes.js';
 import { reportRoutes, cashClosingRoutes } from './modules/reports/reportRoutes.js';
 import { settingsRoutes, backupRoutes, auditRoutes } from './modules/settings/settingsRoutes.js';
 
@@ -73,6 +74,7 @@ export function createApp({ staticDir } = {}) {
   secured.use('/purchases', adminOnly, purchaseRoutes);
   secured.use('/sales', saleRoutes);
   secured.use('/returns', returnRoutes);
+  secured.use('/manual-bills', manualBillRoutes);
   secured.use('/reports', reportRoutes);
   secured.use('/cash-closings', cashClosingRoutes);
   secured.use('/settings', settingsRoutes);

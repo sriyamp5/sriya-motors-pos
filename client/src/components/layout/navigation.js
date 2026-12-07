@@ -17,6 +17,7 @@ import {
   Settings,
   History,
   BookOpen,
+  FilePen,
 } from 'lucide-react';
 import { ROLES } from '@shared/constants.js';
 
@@ -37,6 +38,7 @@ export const NAVIGATION = [
     items: [
       { to: '/sales', label: 'Sales history', icon: Receipt, roles: ALL },
       { to: '/returns', label: 'Returns', icon: Undo2, roles: ALL },
+      { to: '/manual-bills', label: 'Manual bills', icon: FilePen, roles: ALL },
       { to: '/customers', label: 'Customers', icon: Users, roles: ALL },
     ],
   },
@@ -79,6 +81,8 @@ export const PAGE_TITLES = {
   '/pos': 'New sale',
   '/sales': 'Sales history',
   '/returns': 'Returns',
+  '/manual-bills': 'Manual bills',
+  '/manual-bills/new': 'New manual bill',
   '/customers': 'Customers',
   '/products': 'Items',
   '/purchases': 'Receive stock',

@@ -10,6 +10,8 @@ import { DashboardPage } from './features/dashboard/DashboardPage.jsx';
 import { PosPage } from './features/pos/PosPage.jsx';
 import { SalesPage } from './features/sales/SalesPage.jsx';
 import { ReturnsPage } from './features/sales/ReturnsPage.jsx';
+import { ManualBillsPage } from './features/manualBills/ManualBillsPage.jsx';
+import { NewManualBillPage } from './features/manualBills/NewManualBillPage.jsx';
 import { ProductsPage } from './features/products/ProductsPage.jsx';
 import { PurchasesPage } from './features/stock/PurchasesPage.jsx';
 import { NewPurchasePage } from './features/stock/NewPurchasePage.jsx';
@@ -52,6 +54,8 @@ function AuthenticatedRoutes() {
           <Route path="pos" element={<PosPage />} />
           <Route path="sales" element={<SalesPage />} />
           <Route path="returns" element={<ReturnsPage />} />
+          <Route path="manual-bills" element={<ManualBillsPage />} />
+          <Route path="manual-bills/new" element={<NewManualBillPage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="purchases" element={adminOnly(<PurchasesPage />)} />
