@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api, tokenStore, AUTH_EXPIRED_EVENT } from '@/api/client.js';
 import { useToast } from './ToastContext.jsx';
 import { ROLES } from '@shared/constants.js';
+import { canSeeBuyingPrices, hasPermission } from '@shared/permissions.js';
 
 const AuthContext = createContext(null);
 
@@ -55,6 +56,9 @@ export function AuthProvider({ children }) {
       user,
       loading,
       isAdmin: user?.role === ROLES.ADMIN,
+      /** True when the signed-in user may use a permission (admins: always). */
+      can: (permission) => hasPermission(user, permission),
+      seesBuyingPrices: canSeeBuyingPrices(user),
       signIn,
       signOut,
       changePassword,

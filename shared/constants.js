@@ -9,9 +9,10 @@ export const ROLES = Object.freeze({
   CASHIER: 'CASHIER',
 });
 
+/** Account types. A staff account's access comes from its role (see permissions.js). */
 export const ROLE_LABELS = Object.freeze({
   ADMIN: 'Admin',
-  CASHIER: 'Cashier',
+  CASHIER: 'Staff',
 });
 
 export const PAYMENT_METHODS = Object.freeze({

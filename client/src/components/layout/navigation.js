@@ -18,60 +18,67 @@ import {
   History,
   BookOpen,
   FilePen,
+  ShieldCheck,
 } from 'lucide-react';
-import { ROLES } from '@shared/constants.js';
+import { PERMISSIONS as P } from '@shared/permissions.js';
 
-const ALL = [ROLES.ADMIN, ROLES.CASHIER];
-const ADMIN = [ROLES.ADMIN];
+/** Shown to every signed-in user. */
+const ALL = null;
+/** Admins only; never given to a role. */
+export const ADMIN = 'ADMIN';
 
-/** Sidebar structure. Items are filtered by the signed-in user's role. */
+/**
+ * Sidebar structure. Each item needs a permission (staff see it when their role
+ * has it), ADMIN (admins only) or ALL.
+ */
 export const NAVIGATION = [
   {
     title: null,
     items: [
-      { to: '/pos', label: 'New sale', icon: ScanBarcode, roles: ALL, primary: true, shortcut: 'F1' },
-      { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ALL, end: true },
+      { to: '/pos', label: 'New sale', icon: ScanBarcode, access: P.SALES_POS, primary: true, shortcut: 'F1' },
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard, access: ALL, end: true },
     ],
   },
   {
     title: 'Sales',
     items: [
-      { to: '/sales', label: 'Sales history', icon: Receipt, roles: ALL },
-      { to: '/returns', label: 'Returns', icon: Undo2, roles: ALL },
-      { to: '/manual-bills', label: 'Manual bills', icon: FilePen, roles: ALL },
-      { to: '/customers', label: 'Customers', icon: Users, roles: ALL },
+      { to: '/sales', label: 'Sales history', icon: Receipt, access: P.SALES_HISTORY },
+      { to: '/returns', label: 'Returns', icon: Undo2, access: P.SALES_RETURNS },
+      { to: '/manual-bills', label: 'Manual bills', icon: FilePen, access: P.MANUAL_BILLS },
+      { to: '/customers', label: 'Customers', icon: Users, access: P.CUSTOMERS_MANAGE },
     ],
   },
   {
     title: 'Inventory',
     items: [
-      { to: '/products', label: 'Items', icon: Package, roles: ALL, badge: 'lowStock' },
-      { to: '/purchases', label: 'Receive stock', icon: Truck, roles: ADMIN },
-      { to: '/stock-adjustments', label: 'Stock adjustments', icon: ClipboardList, roles: ADMIN },
-      { to: '/suppliers', label: 'Suppliers', icon: Factory, roles: ADMIN },
+      { to: '/products', label: 'Items', icon: Package, access: P.ITEMS_VIEW, badge: 'lowStock' },
+      { to: '/purchases', label: 'Receive stock', icon: Truck, access: P.STOCK_RECEIVE },
+      { to: '/stock-adjustments', label: 'Stock adjustments', icon: ClipboardList, access: P.STOCK_ADJUST },
+      { to: '/suppliers', label: 'Suppliers', icon: Factory, access: P.SUPPLIERS_MANAGE },
     ],
   },
   {
     title: 'Catalogue',
     items: [
-      { to: '/categories', label: 'Categories', icon: Tags, roles: ADMIN },
-      { to: '/brands', label: 'Brands', icon: Award, roles: ADMIN },
-      { to: '/vehicles', label: 'Vehicles', icon: Car, roles: ADMIN },
+      { to: '/categories', label: 'Categories', icon: Tags, access: P.CATEGORIES_MANAGE },
+      { to: '/brands', label: 'Brands', icon: Award, access: P.BRANDS_MANAGE },
+      { to: '/vehicles', label: 'Vehicles', icon: Car, access: P.VEHICLES_MANAGE },
     ],
   },
   {
     title: 'Management',
     items: [
-      { to: '/reports', label: 'Reports', icon: BarChart3, roles: ADMIN },
-      { to: '/day-close', label: 'Day end', icon: Wallet, roles: ADMIN },
-      { to: '/users', label: 'Users', icon: UserCog, roles: ADMIN },
-      { to: '/audit-log', label: 'Activity log', icon: History, roles: ADMIN },
-      { to: '/settings', label: 'Settings', icon: Settings, roles: ADMIN },
+      { to: '/reports', label: 'Reports', icon: BarChart3, access: ADMIN },
+      { to: '/day-close', label: 'Day end', icon: Wallet, access: ADMIN },
+      { to: '/users', label: 'Users', icon: UserCog, access: ADMIN },
+      { to: '/roles', label: 'Roles & access', icon: ShieldCheck, access: ADMIN },
+      { to: '/audit-log', label: 'Activity log', icon: History, access: ADMIN },
+      { to: '/settings', label: 'Settings', icon: Settings, access: ADMIN },
     ],
   },
   {
     title: 'Help',
-    items: [{ to: '/help', label: 'User guide', icon: BookOpen, roles: ALL }],
+    items: [{ to: '/help', label: 'User guide', icon: BookOpen, access: ALL }],
   },
 ];
 
@@ -95,7 +102,15 @@ export const PAGE_TITLES = {
   '/reports': 'Reports',
   '/day-close': 'Day end',
   '/users': 'Users',
+  '/roles': 'Roles & access',
   '/audit-log': 'Activity log',
   '/settings': 'Settings',
   '/help': 'User guide',
 };
+
+/** True when the user may open a menu item (see the access values above). */
+export function canOpen(item, { isAdmin, can }) {
+  if (item.access === ALL) return true;
+  if (item.access === ADMIN) return isAdmin;
+  return can(item.access);
+}

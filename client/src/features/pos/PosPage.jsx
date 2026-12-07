@@ -25,6 +25,7 @@ import { CheckoutModal } from './CheckoutModal.jsx';
 import { useCart } from './useCart.js';
 import { DiscountInput } from './DiscountInput.jsx';
 import { ProductFormModal } from '@/features/products/ProductFormModal.jsx';
+import { PERMISSIONS } from '@shared/permissions.js';
 
 /** Selects the text of a focused number box so typing replaces it. */
 const selectOnFocus = (e) => e.target.select();
@@ -138,7 +139,9 @@ function CartLine({ line, index, onChange, onRemove }) {
 
 export function PosPage() {
   const toast = useToast();
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  // Unknown barcodes can be added as new items by users allowed to add items.
+  const canAddItems = can(PERMISSIONS.ITEMS_MANAGE);
   const {
     cart,
     totals,
@@ -183,7 +186,7 @@ export function PosPage() {
           add(product);
           return;
         }
-        if (isAdmin) {
+        if (canAddItems) {
           setNewItemBarcode(code);
         } else {
           toast.warning('Item not found', `No item has the code "${code}". Search by name, or ask an admin to add it.`);
@@ -192,7 +195,7 @@ export function PosPage() {
         toast.fromError(error, 'Lookup failed');
       }
     },
-    [add, isAdmin, toast],
+    [add, canAddItems, toast],
   );
 
   const scannerEnabled = !checkoutOpen && !newItemBarcode && !confirmClear;
@@ -364,7 +367,7 @@ export function PosPage() {
           </div>
         </div>
 
-        {isAdmin && (
+        {canAddItems && (
           <Button variant="soft" icon={PackagePlus} onClick={() => setNewItemBarcode('')}>
             Add a new item
           </Button>

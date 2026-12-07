@@ -135,7 +135,6 @@ export function CustomersPage() {
         entityLabel="Customer"
         basePath="/customers"
         schema={customerSchema}
-        writeRoles={['ADMIN', 'CASHIER']}
         emptyValues={{ name: '', phone: '', address: '', vehicleNo: '', notes: '' }}
         fields={[
           { name: 'name', label: 'Customer / garage name', required: true, span: 2 },

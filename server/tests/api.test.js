@@ -93,22 +93,51 @@ test('admin must change the seeded password before using the system', async () =
   assert.equal(oldToken.status, 401, 'old session is invalidated after password change');
 });
 
+let cashierRoleId;
+
 test('admin creates a cashier who signs in and sets a password', async () => {
+  // The built-in Cashier role has what cashiers could always do.
+  const roles = await api('GET', '/roles', { token: adminToken });
+  const cashierRole = roles.data.find((r) => r.name === 'Cashier');
+  assert.deepEqual(cashierRole.permissions, [
+    'sales.pos',
+    'sales.history',
+    'sales.returns',
+    'customers.manage',
+    'items.view',
+  ]);
+  cashierRoleId = cashierRole.id;
+
+  const noRole = await api('POST', '/users', {
+    token: adminToken,
+    body: { fullName: 'No Role', username: 'norole', role: 'CASHIER', password: 'temp123', confirmPassword: 'temp123' },
+  });
+  assert.equal(noRole.status, 422, 'a staff account needs a role');
+
   const created = await api('POST', '/users', {
     token: adminToken,
     body: {
       fullName: 'Nimal Perera',
       username: 'nimal',
       role: 'CASHIER',
+      roleId: cashierRoleId,
       password: 'temp123',
       confirmPassword: 'temp123',
     },
   });
-  assert.equal(created.status, 201);
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.roleName, 'Cashier');
 
   const duplicate = await api('POST', '/users', {
     token: adminToken,
-    body: { fullName: 'Another', username: 'nimal', role: 'CASHIER', password: 'temp123', confirmPassword: 'temp123' },
+    body: {
+      fullName: 'Another',
+      username: 'nimal',
+      role: 'CASHIER',
+      roleId: cashierRoleId,
+      password: 'temp123',
+      confirmPassword: 'temp123',
+    },
   });
   assert.equal(duplicate.status, 409);
 
@@ -126,7 +155,7 @@ test('admin creates a cashier who signs in and sets a password', async () => {
 test('the last admin cannot be demoted', async () => {
   const self = await api('PUT', '/users/1', {
     token: adminToken,
-    body: { fullName: 'System Administrator', role: 'CASHIER', isActive: true },
+    body: { fullName: 'System Administrator', role: 'CASHIER', roleId: cashierRoleId, isActive: true },
   });
   assert.equal(self.status, 400);
 });
@@ -634,6 +663,16 @@ test('manual bills are typed by hand and kept apart from sales', async () => {
       { itemName: 'Fitting charge', quantity: 1, unitPrice: 500 },
     ],
   };
+  // Manual bills are not part of the Cashier role until the admin ticks them.
+  const before = await api('POST', '/manual-bills', { token: cashierToken, body });
+  assert.equal(before.status, 403);
+  const cashierRole = (await api('GET', `/roles/${cashierRoleId}`, { token: adminToken })).data;
+  const granted = await api('PUT', `/roles/${cashierRoleId}`, {
+    token: adminToken,
+    body: { name: cashierRole.name, permissions: [...cashierRole.permissions, 'manualBills.manage'] },
+  });
+  assert.equal(granted.status, 200, JSON.stringify(granted.data));
+
   const invalid = await api('POST', '/manual-bills', {
     token: cashierToken,
     body: { ...body, items: [{ itemName: '', quantity: 0, unitPrice: '' }] },
@@ -687,6 +726,97 @@ test('manual bills are typed by hand and kept apart from sales', async () => {
   report = await api('GET', `/manual-bills/report?${range}`, { token: adminToken });
   assert.equal(report.data.totals.billCount, 0);
   assert.equal(report.data.totals.cancelledCount, 1);
+});
+
+test('roles: the admin chooses what staff can use; admin-only areas stay closed', async () => {
+  const categories = await api('GET', '/categories/options', { token: adminToken });
+  const itemBody = {
+    name: 'Role Test Bulb',
+    categoryId: categories.data[0].id,
+    partType: 'AFTERMARKET',
+    unit: 'PCS',
+    costPrice: 100,
+    sellingPrice: 150,
+    openingStock: 0,
+    reorderLevel: 0,
+  };
+
+  // A store keeper role: add items and brands, but no selling.
+  const invalid = await api('POST', '/roles', {
+    token: adminToken,
+    body: { name: 'Bad', permissions: ['reports.view'] },
+  });
+  assert.equal(invalid.status, 422, 'admin-only areas cannot be put in a role');
+
+  const role = await api('POST', '/roles', {
+    token: adminToken,
+    body: { name: 'Store keeper', description: 'Items and stock', permissions: ['items.manage', 'brands.manage'] },
+  });
+  assert.equal(role.status, 201, JSON.stringify(role.data));
+  const duplicate = await api('POST', '/roles', { token: adminToken, body: { name: 'Store keeper', permissions: [] } });
+  assert.equal(duplicate.status, 409);
+
+  const user = await api('POST', '/users', {
+    token: adminToken,
+    body: {
+      fullName: 'Kasun',
+      username: 'kasun',
+      role: 'CASHIER',
+      roleId: role.data.id,
+      password: 'temp123',
+      confirmPassword: 'temp123',
+    },
+  });
+  assert.equal(user.status, 201, JSON.stringify(user.data));
+  const first = await api('POST', '/auth/login', { body: { username: 'kasun', password: 'temp123' } });
+  const changed = await api('POST', '/auth/change-password', {
+    token: first.data.token,
+    body: { currentPassword: 'temp123', newPassword: 'kasun456', confirmPassword: 'kasun456' },
+  });
+  const token = changed.data.token;
+  assert.deepEqual(changed.data.user.permissions, ['items.manage', 'brands.manage']);
+  assert.equal(changed.data.user.roleName, 'Store keeper');
+
+  // Allowed: add an item (with buying price) and a brand.
+  const item = await api('POST', '/products', { token, body: itemBody });
+  assert.equal(item.status, 201, JSON.stringify(item.data));
+  assert.equal(item.data.costPrice, 100, 'adding items shows buying prices');
+  assert.equal((await api('POST', '/brands', { token, body: { name: 'Role Test Brand' } })).status, 201);
+
+  // Not allowed: selling, categories, deleting, and every admin-only area.
+  assert.equal((await api('POST', '/sales', { token, body: {} })).status, 403);
+  assert.equal((await api('POST', '/categories', { token, body: { name: 'X' } })).status, 403);
+  assert.equal((await api('DELETE', `/products/${item.data.id}`, { token })).status, 403);
+  for (const url of [
+    `/reports/sales-summary?from=${today()}&to=${today()}`,
+    `/manual-bills/report?from=${today()}&to=${today()}`,
+    '/settings',
+    '/users',
+    '/roles',
+    '/audit-logs',
+    '/backups',
+    '/cash-closings',
+  ]) {
+    assert.equal((await api('GET', url, { token })).status, 403, url);
+  }
+
+  // A cashier (no item permissions) still does not see buying prices.
+  const asCashier = await api('GET', `/products/${item.data.id}`, { token: cashierToken });
+  assert.equal(asCashier.data.costPrice, undefined);
+  assert.equal((await api('POST', '/products', { token: cashierToken, body: itemBody })).status, 403);
+
+  // Changing the role applies on the next request, without signing in again.
+  await api('PUT', `/roles/${role.data.id}`, {
+    token: adminToken,
+    body: { name: 'Store keeper', permissions: ['items.manage', 'brands.manage', 'sales.pos'] },
+  });
+  const me = await api('GET', '/auth/me', { token });
+  assert.ok(me.data.user.permissions.includes('sales.pos'));
+
+  // A role in use cannot be deleted; an unused one can.
+  assert.equal((await api('DELETE', `/roles/${role.data.id}`, { token: adminToken })).status, 400);
+  const spare = await api('POST', '/roles', { token: adminToken, body: { name: 'Spare', permissions: [] } });
+  assert.equal((await api('DELETE', `/roles/${spare.data.id}`, { token: adminToken })).status, 204);
 });
 
 test('items with history cannot be deleted, only deactivated', async () => {

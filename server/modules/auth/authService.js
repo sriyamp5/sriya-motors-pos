@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { query, queryOne } from '../../db/database.js';
-import { signToken } from '../../middleware/auth.js';
+import { loadSessionUser, signToken } from '../../middleware/auth.js';
 import { AppError, unauthorized, badRequest } from '../../core/errors.js';
 import { recordAudit } from '../audit/auditService.js';
 
@@ -32,13 +32,8 @@ function registerFailure(username) {
   failedAttempts.set(username, entry);
 }
 
-export const toSessionUser = (user) => ({
-  id: user.id,
-  fullName: user.full_name,
-  username: user.username,
-  role: user.role,
-  mustChangePassword: Boolean(user.must_change_password),
-});
+/** The user as the screens see it, with role name and permissions. */
+export const sessionUserOf = async (id) => (await loadSessionUser(id)).session;
 
 export async function login({ username, password }) {
   assertNotLocked(username);
@@ -68,7 +63,7 @@ export async function login({ username, password }) {
     summary: `${user.username} signed in`,
   });
 
-  return { token: signToken(user), user: toSessionUser(user) };
+  return { token: signToken(user), user: await sessionUserOf(user.id) };
 }
 
 export async function changePassword(userId, { currentPassword, newPassword }) {
@@ -97,5 +92,5 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
     'SELECT id, full_name, username, role, must_change_password, token_version FROM users WHERE id = ?',
     [userId],
   );
-  return { token: signToken(updated), user: toSessionUser(updated) };
+  return { token: signToken(updated), user: await sessionUserOf(updated.id) };
 }

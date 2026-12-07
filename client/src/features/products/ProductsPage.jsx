@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Plus, Pencil, History, Package, Power, Trash2, MapPin, Barcode } from 'lucide-react';
 import { PART_TYPE_LABELS } from '@shared/constants.js';
+import { PERMISSIONS } from '@shared/permissions.js';
 import { api } from '@/api/client.js';
 import { useApi } from '@/hooks/useApi.js';
 import { useDebounce } from '@/hooks/useCommon.js';
@@ -44,7 +45,9 @@ export function StockBadge({ product }) {
 }
 
 export function ProductsPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, can, seesBuyingPrices } = useAuth();
+  // Adding and editing items follow the user's role; deleting stays with admins.
+  const canManage = can(PERMISSIONS.ITEMS_MANAGE);
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState({
@@ -155,7 +158,7 @@ export function ProductsPage() {
           <span className="muted">—</span>
         ),
     },
-    ...(isAdmin
+    ...(seesBuyingPrices
       ? [
           {
             key: 'cost',
@@ -180,7 +183,7 @@ export function ProductsPage() {
         </div>
       ),
     },
-    ...(isAdmin
+    ...(seesBuyingPrices
       ? [
           {
             key: 'markup',
@@ -207,7 +210,7 @@ export function ProductsPage() {
             title="Print barcode labels"
             onClick={() => setLabels(p)}
           />
-          {isAdmin && (
+          {canManage && (
             <>
               <Button
                 size="sm"
@@ -226,14 +229,16 @@ export function ProductsPage() {
                 title={p.isActive ? 'Deactivate' : 'Activate'}
                 onClick={() => setConfirm({ type: 'active', product: p })}
               />
-              <Button
-                size="sm"
-                variant="ghost"
-                iconOnly
-                icon={Trash2}
-                title="Delete"
-                onClick={() => setConfirm({ type: 'delete', product: p })}
-              />
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  iconOnly
+                  icon={Trash2}
+                  title="Delete"
+                  onClick={() => setConfirm({ type: 'delete', product: p })}
+                />
+              )}
             </>
           )}
         </div>
@@ -247,7 +252,7 @@ export function ProductsPage() {
         title="Items"
         description={data ? `${data.total} item${data.total === 1 ? '' : 's'}` : 'Spare parts and stock levels'}
         actions={
-          isAdmin && (
+          canManage && (
             <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
               Add item
             </Button>
@@ -301,7 +306,7 @@ export function ProductsPage() {
               </option>
             ))}
           </select>
-          {isAdmin && (
+          {canManage && (
             <span style={{ marginLeft: 'auto' }}>
               <Switch
                 checked={filters.includeInactive}
@@ -317,15 +322,15 @@ export function ProductsPage() {
           loading={loading}
           error={error}
           onRetry={reload}
-          onRowClick={isAdmin ? (p) => setEditing(p.id) : undefined}
+          onRowClick={canManage ? (p) => setEditing(p.id) : undefined}
           rowClassName={(p) => (!p.isActive ? 'inactive' : '')}
           empty={
             <EmptyState
               icon={Package}
               title={search || filters.categoryId || filters.stock ? 'No matching items' : 'No items yet'}
-              message={isAdmin ? 'Add your first spare part to start selling.' : 'Ask an admin to add items.'}
+              message={canManage ? 'Add your first spare part to start selling.' : 'Ask an admin to add items.'}
               action={
-                isAdmin &&
+                canManage &&
                 !search && (
                   <Button variant="primary" icon={Plus} onClick={() => setEditing('new')}>
                     Add item

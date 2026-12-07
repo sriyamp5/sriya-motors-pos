@@ -788,3 +788,34 @@
 .manual-bill-lines td {
   vertical-align: top;
 }
+
+/* Roles & access */
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+.role-card {
+  padding: 16px;
+}
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+.role-permission {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.role-admin-only {
+  padding: 12px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.role-admin-only ul {
+  margin: 0;
+  padding-left: 18px;
+}

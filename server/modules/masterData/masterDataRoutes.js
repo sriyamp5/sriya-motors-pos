@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { parse, parseId } from '../../core/validation.js';
-import { requireRole } from '../../middleware/auth.js';
+import { requirePermission, requireRole } from '../../middleware/auth.js';
+import { PERMISSIONS } from '../../../shared/permissions.js';
 import { ROLES } from '../../../shared/constants.js';
 import {
   listQuerySchema,
@@ -79,11 +80,12 @@ const activeSchema = z.object({ isActive: booleanFlag });
 
 /**
  * Mounts list/options/get for everyone signed in and write operations for
- * the given roles.
+ * users with the given permission. Deactivating and deleting stay with admins.
  */
-function buildRoutes(service, schema, writeRoles) {
+function buildRoutes(service, schema, writePermission, readPermissions = null) {
   const router = Router();
-  const canWrite = requireRole(...writeRoles);
+  const canWrite = requirePermission(writePermission);
+  if (readPermissions) router.use(requirePermission(...readPermissions));
 
   router.get('/', async (req, res) => {
     res.json(await service.list(parse(masterListQuery, req.query)));
@@ -111,12 +113,13 @@ function buildRoutes(service, schema, writeRoles) {
   return router;
 }
 
-const ADMIN_ONLY = [ROLES.ADMIN];
-const ALL_STAFF = [ROLES.ADMIN, ROLES.CASHIER];
-
-export const categoryRoutes = buildRoutes(categoryService, categorySchema, ADMIN_ONLY);
-export const brandRoutes = buildRoutes(brandService, brandSchema, ADMIN_ONLY);
-export const vehicleMakeRoutes = buildRoutes(vehicleMakeService, vehicleMakeSchema, ADMIN_ONLY);
-export const vehicleModelRoutes = buildRoutes(vehicleModelService, vehicleModelSchema, ADMIN_ONLY);
-export const supplierRoutes = buildRoutes(supplierService, supplierSchema, ADMIN_ONLY);
-export const customerBaseRoutes = buildRoutes(customerService, customerSchema, ALL_STAFF);
+export const categoryRoutes = buildRoutes(categoryService, categorySchema, PERMISSIONS.CATEGORIES_MANAGE);
+export const brandRoutes = buildRoutes(brandService, brandSchema, PERMISSIONS.BRANDS_MANAGE);
+export const vehicleMakeRoutes = buildRoutes(vehicleMakeService, vehicleMakeSchema, PERMISSIONS.VEHICLES_MANAGE);
+export const vehicleModelRoutes = buildRoutes(vehicleModelService, vehicleModelSchema, PERMISSIONS.VEHICLES_MANAGE);
+export const supplierRoutes = buildRoutes(supplierService, supplierSchema, PERMISSIONS.SUPPLIERS_MANAGE);
+export const customerBaseRoutes = buildRoutes(customerService, customerSchema, PERMISSIONS.CUSTOMERS_MANAGE, [
+  // The sale screen looks customers up for credit sales.
+  PERMISSIONS.CUSTOMERS_MANAGE,
+  PERMISSIONS.SALES_POS,
+]);

@@ -4,44 +4,49 @@ import { notFound, badRequest } from '../../core/errors.js';
 import { camelize, likeContains, offsetOf, paginated } from '../../core/sql.js';
 import { recordAudit } from '../audit/auditService.js';
 import { ROLES } from '../../../shared/constants.js';
+import { assertRoleExists } from './roleService.js';
 
-const USER_COLUMNS = `id, full_name, username, role, is_active, must_change_password, last_login_at, created_at, updated_at`;
+const USER_COLUMNS = `u.id, u.full_name, u.username, u.role, u.role_id, r.name AS role_name, u.is_active,
+  u.must_change_password, u.last_login_at, u.created_at, u.updated_at`;
+const USER_FROM = 'users u LEFT JOIN roles r ON r.id = u.role_id';
 
 export async function listUsers({ search, page, pageSize, includeInactive }) {
-  const where = [includeInactive ? '1 = 1' : 'is_active = 1'];
+  const where = [includeInactive ? '1 = 1' : 'u.is_active = 1'];
   const params = [];
   if (search) {
-    where.push('(full_name LIKE ? OR username LIKE ?)');
+    where.push('(u.full_name LIKE ? OR u.username LIKE ?)');
     params.push(likeContains(search), likeContains(search));
   }
   const whereSql = where.join(' AND ');
-  const { total } = await queryOne(`SELECT COUNT(*) AS total FROM users WHERE ${whereSql}`, params);
+  const { total } = await queryOne(`SELECT COUNT(*) AS total FROM users u WHERE ${whereSql}`, params);
   const rows = await query(
-    `SELECT ${USER_COLUMNS} FROM users WHERE ${whereSql} ORDER BY is_active DESC, full_name LIMIT ? OFFSET ?`,
+    `SELECT ${USER_COLUMNS} FROM ${USER_FROM} WHERE ${whereSql} ORDER BY u.is_active DESC, u.full_name LIMIT ? OFFSET ?`,
     [...params, pageSize, offsetOf(page, pageSize)],
   );
   return paginated(rows, total, page, pageSize);
 }
 
 export async function getUser(id) {
-  const row = await queryOne(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`, [id]);
+  const row = await queryOne(`SELECT ${USER_COLUMNS} FROM ${USER_FROM} WHERE u.id = ?`, [id]);
   if (!row) throw notFound('User');
   return camelize(row);
 }
 
-export async function createUser(actor, { fullName, username, role, password }) {
+export async function createUser(actor, { fullName, username, role, roleId, password }) {
+  const roleName = role === ROLES.ADMIN ? 'admin' : (await assertRoleExists({ queryOne }, roleId)).name;
   const hash = await bcrypt.hash(password, 10);
   // New users choose their own password on first sign-in.
   const result = await query(
-    `INSERT INTO users (full_name, username, password_hash, role, must_change_password) VALUES (?, ?, ?, ?, 1)`,
-    [fullName, username, hash, role],
+    `INSERT INTO users (full_name, username, password_hash, role, role_id, must_change_password)
+     VALUES (?, ?, ?, ?, ?, 1)`,
+    [fullName, username, hash, role, roleId],
   );
   await recordAudit({
     userId: actor.id,
     action: 'USER_CREATED',
     entityType: 'user',
     entityId: result.insertId,
-    summary: `Created ${role.toLowerCase()} account "${username}"`,
+    summary: `Created ${roleName} account "${username}"`,
   });
   return getUser(result.insertId);
 }
@@ -65,21 +70,26 @@ async function assertAdminSafety(tx, actor, target, { role, isActive }) {
   }
 }
 
-export async function updateUser(actor, id, { fullName, role, isActive }) {
+export async function updateUser(actor, id, { fullName, role, roleId, isActive }) {
   await transaction(async (tx) => {
-    const target = await tx.queryOne('SELECT id, username, role, is_active FROM users WHERE id = ? FOR UPDATE', [id]);
+    const target = await tx.queryOne(
+      'SELECT id, username, role, role_id, is_active FROM users WHERE id = ? FOR UPDATE',
+      [id],
+    );
     if (!target) throw notFound('User');
     await assertAdminSafety(tx, actor, target, { role, isActive });
+    const newRole = role === ROLES.ADMIN ? null : await assertRoleExists(tx, roleId);
 
     const sessionInvalidated = target.role !== role || (target.is_active && !isActive);
     await tx.query(
-      `UPDATE users SET full_name = ?, role = ?, is_active = ?,
+      `UPDATE users SET full_name = ?, role = ?, role_id = ?, is_active = ?,
               token_version = token_version + ? WHERE id = ?`,
-      [fullName, role, isActive, sessionInvalidated ? 1 : 0, id],
+      [fullName, role, roleId, isActive, sessionInvalidated ? 1 : 0, id],
     );
 
     const changes = [];
-    if (target.role !== role) changes.push(`role ${target.role} → ${role}`);
+    if (target.role !== role) changes.push(`account type ${target.role} → ${role}`);
+    if (newRole && target.role_id !== roleId) changes.push(`role → ${newRole.name}`);
     if (Boolean(target.is_active) !== isActive) changes.push(isActive ? 'activated' : 'deactivated');
     await recordAudit(
       {

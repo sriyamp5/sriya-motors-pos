@@ -17,6 +17,7 @@ import { formatMoney, formatTime } from '@/lib/format.js';
 import { Badge, Button, Card, EmptyState, ErrorState, Loader, PageHeader, StatCard } from '@/components/ui/index.js';
 import { PaymentBadge } from '@/features/sales/saleLabels.jsx';
 import { TrendChart } from './TrendChart.jsx';
+import { PERMISSIONS } from '@shared/permissions.js';
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -72,7 +73,7 @@ function RecentSales({ sales }) {
 }
 
 export function DashboardPage() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, can } = useAuth();
   const { data, loading, error, reload } = useApi('/reports/dashboard');
 
   if (loading && !data) return <Loader />;
@@ -86,11 +87,13 @@ export function DashboardPage() {
         title={`${greeting()}, ${user.fullName.split(' ')[0]}`}
         description={isAdmin ? 'Here is how the shop is doing today.' : 'Your sales today.'}
         actions={
-          <Link to="/pos">
-            <Button variant="accent" size="lg" icon={ScanBarcode}>
-              New sale
-            </Button>
-          </Link>
+          can(PERMISSIONS.SALES_POS) && (
+            <Link to="/pos">
+              <Button variant="accent" size="lg" icon={ScanBarcode}>
+                New sale
+              </Button>
+            </Link>
+          )
         }
       />
 
@@ -189,9 +192,11 @@ export function DashboardPage() {
             icon={ShoppingBag}
             flush
             actions={
-              <Link to="/sales" className="small">
-                All sales →
-              </Link>
+              can(PERMISSIONS.SALES_HISTORY) && (
+                <Link to="/sales" className="small">
+                  All sales →
+                </Link>
+              )
             }
           >
             <RecentSales sales={data.recentSales} />
@@ -203,9 +208,11 @@ export function DashboardPage() {
             icon={AlertTriangle}
             flush
             actions={
-              <Link to="/products" className="small">
-                Items →
-              </Link>
+              can(PERMISSIONS.ITEMS_VIEW) && (
+                <Link to="/products" className="small">
+                  Items →
+                </Link>
+              )
             }
           >
             <LowStockList items={data.lowStock} />

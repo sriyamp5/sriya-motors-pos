@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { authenticate, requirePasswordChanged, requireRole } from './middleware/auth.js';
+import { authenticate, requirePasswordChanged, requirePermission, requireRole } from './middleware/auth.js';
+import { PERMISSIONS } from '../shared/permissions.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { serviceUnavailable } from './core/errors.js';
 import { securityHeaders, loginRateLimit } from './core/security.js';
@@ -23,6 +24,7 @@ import { productRoutes, stockRoutes } from './modules/products/productRoutes.js'
 import { purchaseRoutes } from './modules/purchases/purchaseRoutes.js';
 import { saleRoutes, returnRoutes } from './modules/sales/saleRoutes.js';
 import { manualBillRoutes } from './modules/manualBills/manualBillRoutes.js';
+import { roleRoutes } from './modules/users/roleRoutes.js';
 import { reportRoutes, cashClosingRoutes } from './modules/reports/reportRoutes.js';
 import { settingsRoutes, backupRoutes, auditRoutes } from './modules/settings/settingsRoutes.js';
 
@@ -63,6 +65,7 @@ export function createApp({ staticDir } = {}) {
   const adminOnly = requireRole(ROLES.ADMIN);
 
   secured.use('/users', adminOnly, userRoutes);
+  secured.use('/roles', adminOnly, roleRoutes);
   secured.use('/categories', categoryRoutes);
   secured.use('/brands', brandRoutes);
   secured.use('/vehicle-makes', vehicleMakeRoutes);
@@ -71,7 +74,7 @@ export function createApp({ staticDir } = {}) {
   secured.use('/customers', customerRoutes);
   secured.use('/products', productRoutes);
   secured.use('/stock', stockRoutes);
-  secured.use('/purchases', adminOnly, purchaseRoutes);
+  secured.use('/purchases', requirePermission(PERMISSIONS.STOCK_RECEIVE), purchaseRoutes);
   secured.use('/sales', saleRoutes);
   secured.use('/returns', returnRoutes);
   secured.use('/manual-bills', manualBillRoutes);

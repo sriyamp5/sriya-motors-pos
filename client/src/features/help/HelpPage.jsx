@@ -157,7 +157,7 @@ function Block({ block, lang, ui }) {
 }
 
 export function HelpPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
   const [lang, setLangState] = useState(readLang);
   const [view, setView] = useState('all');
   const [query, setQuery] = useState('');
@@ -173,12 +173,18 @@ export function HelpPage() {
     }
   };
 
-  // Cashiers only ever get the cashier topics; admins can preview the cashier guide.
+  // Staff see the topics for what their role allows; admins can preview the cashier guide.
   const role = isAdmin && view === 'all' ? ROLES.ADMIN : ROLES.CASHIER;
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return GUIDE_SECTIONS.filter((s) => s.roles.includes(role)).filter((s) => !q || sectionText(s).includes(q));
-  }, [role, query]);
+    const visible = (s) => {
+      if (role === ROLES.ADMIN) return s.roles.includes(ROLES.ADMIN);
+      if (isAdmin) return s.roles.includes(ROLES.CASHIER);
+      if (s.permission) return [].concat(s.permission).some((key) => can(key));
+      return s.roles.includes(ROLES.CASHIER);
+    };
+    return GUIDE_SECTIONS.filter(visible).filter((s) => !q || sectionText(s).includes(q));
+  }, [role, query, isAdmin, can]);
   const groups = GUIDE_GROUPS.map((g) => ({ ...g, sections: sections.filter((s) => s.group === g.id) })).filter(
     (g) => g.sections.length,
   );
@@ -259,7 +265,9 @@ export function HelpPage() {
                     <div>
                       <h3>
                         {s.title[lang]}
-                        {!s.roles.includes(ROLES.CASHIER) && <Badge tone="info">{ui.adminOnly}</Badge>}
+                        {role === ROLES.ADMIN && !s.roles.includes(ROLES.CASHIER) && !s.permission && (
+                          <Badge tone="info">{ui.adminOnly}</Badge>
+                        )}
                       </h3>
                       {s.intro && <p>{s.intro[lang]}</p>}
                     </div>

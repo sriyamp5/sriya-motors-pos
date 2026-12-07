@@ -25,6 +25,7 @@ import {
   isoDate,
 } from './common.js';
 import { priceAfterPercent } from '../money.js';
+import { ALL_PERMISSIONS } from '../permissions.js';
 
 export * from './common.js';
 
@@ -67,25 +68,49 @@ export const changePasswordSchema = z
 
 /* --------------------------------------------------------------- Users --- */
 
-const role = z.enum(Object.values(ROLES), { error: 'Select a valid role' });
+const role = z.enum(Object.values(ROLES), { error: 'Select a valid account type' });
 
-export const createUserSchema = z
-  .object({
+/** Staff accounts need a role; admins never have one (they have full access). */
+const withRoleRule = (schema) =>
+  schema
+    .refine((d) => d.role !== ROLES.CASHIER || d.roleId !== null, {
+      path: ['roleId'],
+      message: 'Choose a role for this user',
+    })
+    .transform((d) => ({ ...d, roleId: d.role === ROLES.ADMIN ? null : d.roleId }));
+
+export const createUserSchema = withRoleRule(
+  z
+    .object({
+      fullName: requiredText('Full name', 100),
+      username,
+      role,
+      roleId: optionalId('Role').default(null),
+      password: password(),
+      confirmPassword: z.string({ error: 'Please confirm the password' }),
+    })
+    .refine((d) => d.password === d.confirmPassword, {
+      path: ['confirmPassword'],
+      message: 'Passwords do not match',
+    }),
+);
+
+export const updateUserSchema = withRoleRule(
+  z.object({
     fullName: requiredText('Full name', 100),
-    username,
     role,
-    password: password(),
-    confirmPassword: z.string({ error: 'Please confirm the password' }),
-  })
-  .refine((d) => d.password === d.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'Passwords do not match',
-  });
+    roleId: optionalId('Role').default(null),
+    isActive: booleanFlag,
+  }),
+);
 
-export const updateUserSchema = z.object({
-  fullName: requiredText('Full name', 100),
-  role,
-  isActive: booleanFlag,
+export const roleSchema = z.object({
+  name: requiredText('Role name', 60),
+  description: optionalText('Description', 255),
+  permissions: z
+    .array(z.enum(ALL_PERMISSIONS, { error: 'Unknown permission' }))
+    .max(ALL_PERMISSIONS.length)
+    .default([]),
 });
 
 export const resetPasswordSchema = z

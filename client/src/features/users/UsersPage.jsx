@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Plus, Pencil, KeyRound, UserCog } from 'lucide-react';
+import { Plus, Pencil, KeyRound, UserCog, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { createUserSchema, updateUserSchema, resetPasswordSchema } from '@shared/schemas/index.js';
 import { ROLE_LABELS, PASSWORD_MIN_LENGTH } from '@shared/constants.js';
+import { PERMISSION_LABELS } from '@shared/permissions.js';
 import { api } from '@/api/client.js';
 import { useApi } from '@/hooks/useApi.js';
 import { useForm } from '@/hooks/useForm.js';
@@ -22,12 +24,47 @@ import {
   toOptions,
 } from '@/components/ui/index.js';
 
-function CreateUserModal({ onClose, onSaved }) {
+/**
+ * Staff accounts choose a role and see what it allows. Admin accounts have full
+ * access and no role.
+ */
+function RoleFields({ form, roles }) {
+  if (form.values.role === 'ADMIN') {
+    return (
+      <Alert tone="warning">
+        Admins have full access: buying prices, profit, reports, settings, users and roles. Give this only to the owner
+        or a trusted manager.
+      </Alert>
+    );
+  }
+  const role = roles.find((r) => String(r.id) === String(form.values.roleId));
+  return (
+    <div className="stack-sm">
+      <SelectInput
+        label="Role"
+        required
+        placeholder={roles.length ? 'Choose a role' : 'No roles yet'}
+        options={roles.map((r) => ({ value: String(r.id), label: r.name }))}
+        {...form.bind('roleId')}
+        hint={!roles.length ? 'Create a role first under Roles & access.' : undefined}
+      />
+      {role && (
+        <div className="small muted">
+          Can use:{' '}
+          {role.permissions.length ? role.permissions.map((p) => PERMISSION_LABELS[p]).join(', ') : 'nothing yet'}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CreateUserModal({ roles, onClose, onSaved }) {
   const toast = useToast();
   const form = useForm(createUserSchema, {
     fullName: '',
     username: '',
     role: 'CASHIER',
+    roleId: '',
     password: '',
     confirmPassword: '',
   });
@@ -62,8 +99,9 @@ function CreateUserModal({ onClose, onSaved }) {
             hint="Letters, numbers, dot, dash"
             {...form.bind('username')}
           />
-          <SelectInput label="Role" required options={toOptions(ROLE_LABELS)} {...form.bind('role')} />
+          <SelectInput label="Account type" required options={toOptions(ROLE_LABELS)} {...form.bind('role')} />
         </div>
+        <RoleFields form={form} roles={roles} />
         <div className="grid-2">
           <TextInput
             label="Temporary password"
@@ -81,19 +119,21 @@ function CreateUserModal({ onClose, onSaved }) {
             {...form.bind('confirmPassword')}
           />
         </div>
-        {form.values.role === 'ADMIN' && (
-          <Alert tone="warning">Admins can see buying prices, profit and reports, and manage users.</Alert>
-        )}
         <button type="submit" hidden />
       </form>
     </Modal>
   );
 }
 
-function EditUserModal({ user, onClose, onSaved }) {
+function EditUserModal({ user, roles, onClose, onSaved }) {
   const toast = useToast();
   const { user: me } = useAuth();
-  const form = useForm(updateUserSchema, { fullName: user.fullName, role: user.role, isActive: user.isActive });
+  const form = useForm(updateUserSchema, {
+    fullName: user.fullName,
+    role: user.role,
+    roleId: user.roleId ? String(user.roleId) : '',
+    isActive: user.isActive,
+  });
   const isSelf = me.id === user.id;
   const submit = form.handleSubmit(async (data) => {
     await api.put(`/users/${user.id}`, data);
@@ -118,13 +158,14 @@ function EditUserModal({ user, onClose, onSaved }) {
       <form className="stack" onSubmit={submit} noValidate>
         <TextInput label="Full name" required {...form.bind('fullName')} />
         <SelectInput
-          label="Role"
+          label="Account type"
           required
           options={toOptions(ROLE_LABELS)}
           {...form.bind('role')}
           disabled={isSelf}
-          hint={isSelf ? 'You cannot change your own role.' : undefined}
+          hint={isSelf ? 'You cannot change your own account type.' : undefined}
         />
+        <RoleFields form={form} roles={roles} />
         <Switch
           checked={form.values.isActive}
           onChange={(v) => form.setValue('isActive', v)}
@@ -186,6 +227,8 @@ function ResetPasswordModal({ user, onClose }) {
 
 export function UsersPage() {
   const { user: me } = useAuth();
+  const navigate = useNavigate();
+  const { data: roles } = useApi('/roles');
   const [modal, setModal] = useState(null);
   const { data, loading, error, reload } = useApi('/users', { includeInactive: true, pageSize: 200 });
 
@@ -213,8 +256,13 @@ export function UsersPage() {
     },
     {
       key: 'role',
-      header: 'Role',
-      render: (u) => <Badge tone={u.role === 'ADMIN' ? 'primary' : 'default'}>{ROLE_LABELS[u.role]}</Badge>,
+      header: 'Access',
+      render: (u) =>
+        u.role === 'ADMIN' ? (
+          <Badge tone="primary">Admin · full access</Badge>
+        ) : (
+          <Badge tone={u.roleName ? 'default' : 'warning'}>{u.roleName ?? 'No role'}</Badge>
+        ),
     },
     {
       key: 'status',
@@ -257,11 +305,16 @@ export function UsersPage() {
     <div className="page">
       <PageHeader
         title="Users"
-        description="Admins manage the shop; cashiers sell and handle returns. Cashiers never see buying prices or profit."
+        description="Admins have full access. Staff can use only what their role allows."
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => setModal({ type: 'create' })}>
-            Add user
-          </Button>
+          <>
+            <Button icon={ShieldCheck} onClick={() => navigate('/roles')}>
+              Roles & access
+            </Button>
+            <Button variant="primary" icon={Plus} onClick={() => setModal({ type: 'create' })}>
+              Add user
+            </Button>
+          </>
         }
       />
       <div className="card">
@@ -276,8 +329,10 @@ export function UsersPage() {
           empty={<EmptyState icon={UserCog} title="No users" />}
         />
       </div>
-      {modal?.type === 'create' && <CreateUserModal onClose={close} onSaved={saved} />}
-      {modal?.type === 'edit' && <EditUserModal user={modal.user} onClose={close} onSaved={saved} />}
+      {modal?.type === 'create' && <CreateUserModal roles={roles ?? []} onClose={close} onSaved={saved} />}
+      {modal?.type === 'edit' && (
+        <EditUserModal user={modal.user} roles={roles ?? []} onClose={close} onSaved={saved} />
+      )}
       {modal?.type === 'reset' && <ResetPasswordModal user={modal.user} onClose={close} />}
     </div>
   );

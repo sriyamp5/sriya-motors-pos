@@ -21,6 +21,17 @@ import {
   TextArea,
   TextInput,
 } from '@/components/ui/index.js';
+import { PERMISSIONS } from '@shared/permissions.js';
+
+/** Permission needed to add and edit each kind of record. */
+const WRITE_PERMISSIONS = {
+  '/categories': PERMISSIONS.CATEGORIES_MANAGE,
+  '/brands': PERMISSIONS.BRANDS_MANAGE,
+  '/suppliers': PERMISSIONS.SUPPLIERS_MANAGE,
+  '/vehicle-makes': PERMISSIONS.VEHICLES_MANAGE,
+  '/vehicle-models': PERMISSIONS.VEHICLES_MANAGE,
+  '/customers': PERMISSIONS.CUSTOMERS_MANAGE,
+};
 
 /**
  * Form for one record. `fields` describe the inputs:
@@ -95,14 +106,13 @@ export function MasterDataPage({
   fields,
   emptyValues,
   columns,
-  writeRoles = ['ADMIN'],
   filters = {},
   toolbarExtra,
   onRowClick,
   rowActions,
   embedded = false,
 }) {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -110,7 +120,8 @@ export function MasterDataPage({
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const debouncedSearch = useDebounce(search);
-  const canWrite = writeRoles.includes(user.role);
+  // Adding and editing follow the user's role; deactivating and deleting stay with admins.
+  const canWrite = WRITE_PERMISSIONS[basePath] ? can(WRITE_PERMISSIONS[basePath]) : isAdmin;
 
   const { data, loading, error, reload } = useApi(basePath, {
     search: debouncedSearch,

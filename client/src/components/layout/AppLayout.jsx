@@ -7,8 +7,9 @@ import { useHotkeys, useNow } from '@/hooks/useCommon.js';
 import { api } from '@/api/client.js';
 import { initials } from '@/lib/format.js';
 import { ROLE_LABELS } from '@shared/constants.js';
+import { PERMISSIONS } from '@shared/permissions.js';
 import { Button } from '@/components/ui/index.js';
-import { NAVIGATION, PAGE_TITLES } from './navigation.js';
+import { NAVIGATION, PAGE_TITLES, canOpen } from './navigation.js';
 import { UpdateBanner } from './UpdateBanner.jsx';
 import { ConnectionBanner } from './ConnectionBanner.jsx';
 import { WhatsNew, openWhatsNew } from './WhatsNew.jsx';
@@ -40,7 +41,7 @@ function useLowStockCount() {
 }
 
 function Sidebar() {
-  const { user } = useAuth();
+  const auth = useAuth();
   const lowStock = useLowStockCount();
   // The desktop app reports its installed version; the online version gets it from the server.
   const [version, setVersion] = useState(serverVersion);
@@ -65,7 +66,7 @@ function Sidebar() {
       </div>
       <nav className="sidebar-nav">
         {NAVIGATION.map((section, index) => {
-          const items = section.items.filter((item) => item.roles.includes(user.role));
+          const items = section.items.filter((item) => canOpen(item, auth));
           if (!items.length) return null;
           return (
             <div key={section.title ?? index} className={section.title ? 'nav-section' : ''}>
@@ -135,7 +136,7 @@ function UserMenu() {
         <span className="avatar">{initials(user.fullName)}</span>
         <span className="user-meta">
           <div className="user-name">{user.fullName}</div>
-          <div className="user-role">{ROLE_LABELS[user.role]}</div>
+          <div className="user-role">{user.roleName ?? ROLE_LABELS[user.role]}</div>
         </span>
         <ChevronDown size={16} className="muted" />
       </button>
@@ -223,11 +224,12 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const isPos = location.pathname === '/pos';
+  const { can } = useAuth();
 
   useHotkeys({
     F1: (e) => {
       e.preventDefault();
-      navigate('/pos');
+      if (can(PERMISSIONS.SALES_POS)) navigate('/pos');
     },
   });
 

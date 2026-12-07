@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { parse, parseId } from '../../core/validation.js';
-import { requireRole } from '../../middleware/auth.js';
+import { requirePermission, requireRole } from '../../middleware/auth.js';
+import { PERMISSIONS } from '../../../shared/permissions.js';
 import { PAYMENT_METHODS, ROLES } from '../../../shared/constants.js';
 import {
   cancelManualBillSchema,
@@ -29,10 +30,11 @@ const rangeSchema = z
 
 const adminOnly = requireRole(ROLES.ADMIN);
 
-/** Bills typed by hand. Any signed-in user can make and reprint them; only admins cancel or see the report. */
+/** Bills typed by hand. Making and reprinting need the Manual bills permission; only admins cancel or see the report. */
 export const manualBillRoutes = Router();
+const canUse = requirePermission(PERMISSIONS.MANUAL_BILLS);
 
-manualBillRoutes.get('/', async (req, res) => {
+manualBillRoutes.get('/', canUse, async (req, res) => {
   res.json(await service.listManualBills(parse(listQuery, req.query)));
 });
 
@@ -40,11 +42,11 @@ manualBillRoutes.get('/report', adminOnly, async (req, res) => {
   res.json(await service.getManualBillReport(parse(rangeSchema, req.query)));
 });
 
-manualBillRoutes.get('/:id', async (req, res) => {
+manualBillRoutes.get('/:id', canUse, async (req, res) => {
   res.json(await service.getManualBill(parseId(req.params.id)));
 });
 
-manualBillRoutes.post('/', async (req, res) => {
+manualBillRoutes.post('/', canUse, async (req, res) => {
   res.status(201).json(await service.createManualBill(req.user, parse(createManualBillSchema, req.body)));
 });
 

@@ -26,12 +26,14 @@ import {
   FilePen,
 } from 'lucide-react';
 import { ROLES } from '@shared/constants.js';
+import { PERMISSIONS as P } from '@shared/permissions.js';
 
 /**
  * The in-app user guide (Help → User guide), in English and Sinhala.
  *
- * Each section says who sees it: ALL (cashiers and admins) or ADMIN only, so
- * cashiers are never told about screens they cannot open. Button and screen
+ * Each section says who sees it: ALL (cashiers and admins) or ADMIN only, and
+ * optionally the permission it is about. Staff see a section when their role has
+ * that permission, so nobody is told about screens they cannot open. Button and screen
  * names stay in English in the Sinhala text, because the screens are in English.
  *
  * Text may use **bold** for button and screen names. Block types:
@@ -128,6 +130,7 @@ export const GUIDE_SECTIONS = [
   /* ---------------------------------------------------------- Selling --- */
   {
     id: 'new-sale',
+    permission: P.SALES_POS,
     group: 'selling',
     roles: ALL,
     icon: ScanBarcode,
@@ -182,6 +185,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'finding-items',
+    permission: P.SALES_POS,
     group: 'selling',
     roles: ALL,
     icon: Search,
@@ -220,6 +224,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'discounts',
+    permission: P.SALES_POS,
     group: 'selling',
     roles: ALL,
     icon: Percent,
@@ -261,6 +266,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'payments',
+    permission: P.SALES_POS,
     group: 'selling',
     roles: ALL,
     icon: CreditCard,
@@ -307,6 +313,7 @@ export const GUIDE_SECTIONS = [
   /* ------------------------------------------------------------ After --- */
   {
     id: 'sales-history',
+    permission: P.SALES_HISTORY,
     group: 'after',
     roles: ALL,
     icon: Receipt,
@@ -329,6 +336,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'returns',
+    permission: P.SALES_RETURNS,
     group: 'after',
     roles: ALL,
     icon: Undo2,
@@ -364,6 +372,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'manual-bills',
+    permission: P.MANUAL_BILLS,
     group: 'after',
     roles: ALL,
     icon: FilePen,
@@ -405,6 +414,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'customers',
+    permission: P.CUSTOMERS_MANAGE,
     group: 'after',
     roles: ALL,
     icon: Users,
@@ -434,6 +444,7 @@ export const GUIDE_SECTIONS = [
   /* ------------------------------------------------------------ Items --- */
   {
     id: 'items-cashier',
+    permission: P.ITEMS_VIEW,
     group: 'items',
     roles: ALL,
     icon: Package,
@@ -462,6 +473,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'labels',
+    permission: P.ITEMS_VIEW,
     group: 'items',
     roles: ALL,
     icon: Barcode,
@@ -545,6 +557,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'admin-items',
+    permission: P.ITEMS_MANAGE,
     group: 'admin',
     roles: ADMIN,
     icon: PackagePlus,
@@ -615,6 +628,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'admin-receive',
+    permission: P.STOCK_RECEIVE,
     group: 'admin',
     roles: ADMIN,
     icon: Truck,
@@ -657,6 +671,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'admin-adjust',
+    permission: P.STOCK_ADJUST,
     group: 'admin',
     roles: ADMIN,
     icon: ClipboardList,
@@ -694,6 +709,7 @@ export const GUIDE_SECTIONS = [
   },
   {
     id: 'admin-catalogue',
+    permission: [P.CATEGORIES_MANAGE, P.BRANDS_MANAGE, P.VEHICLES_MANAGE, P.SUPPLIERS_MANAGE],
     group: 'admin',
     roles: ADMIN,
     icon: Tags,
@@ -846,16 +862,32 @@ export const GUIDE_SECTIONS = [
     group: 'admin',
     roles: ADMIN,
     icon: UserCog,
-    title: t('Staff accounts', 'සේවක ගිණුම්'),
-    intro: t('Give every person their own login.', 'සෑම පුද්ගලයෙකුටම තමන්ගේම පිවිසුමක් ලබා දෙන්න.'),
+    title: t('Staff accounts, roles and access', 'සේවක ගිණුම්, භූමිකා සහ ප්‍රවේශය'),
+    intro: t(
+      'Give every person their own login, and choose what each one can use.',
+      'සෑම පුද්ගලයෙකුටම තමන්ගේම පිවිසුමක් ලබා දී, එක් එක් අයට භාවිත කළ හැකි දේ තෝරන්න.',
+    ),
     blocks: [
+      {
+        type: 'steps',
+        items: [
+          t(
+            'Open **Roles & access** and click **New role** (for example "Store keeper"). Tick what the role can use: New sale, Returns, Manual bills, Add & edit items, Brands and so on. Click **Create role**.',
+            '**Roles & access** විවෘත කර **New role** ක්ලික් කරන්න (උදා: "Store keeper"). එම භූමිකාවට භාවිත කළ හැකි දේ තෝරන්න: New sale, Returns, Manual bills, Add & edit items, Brands ආදිය. **Create role** ක්ලික් කරන්න.',
+          ),
+          t(
+            '**Users → Add user**: full name, user name, account type **Staff**, the **Role**, and a temporary password. They choose their own password at the first sign-in.',
+            '**Users → Add user**: සම්පූර්ණ නම, පරිශීලක නාමය, ගිණුම් වර්ගය **Staff**, **Role** සහ තාවකාලික මුරපදයක්. පළමු පිවිසුමේදී ඔවුන් තමන්ගේම මුරපදයක් තෝරා ගනී.',
+          ),
+          t(
+            'To change what someone can do, edit their role, or give them another role. It applies straight away; they may need to refresh the page to see new menus.',
+            'කෙනෙකුට කළ හැකි දේ වෙනස් කිරීමට, ඔවුන්ගේ භූමිකාව සංස්කරණය කරන්න හෝ වෙනත් භූමිකාවක් දෙන්න. එය වහාම ක්‍රියාත්මක වේ; නව මෙනු දැකීමට පිටුව refresh කිරීමට සිදු විය හැක.',
+          ),
+        ],
+      },
       {
         type: 'list',
         items: [
-          t(
-            '**Users → Add user**: full name, user name, role (**Cashier** or **Admin**) and a temporary password. They choose their own password at the first sign-in.',
-            '**Users → Add user**: සම්පූර්ණ නම, පරිශීලක නාමය, භූමිකාව (**Cashier** හෝ **Admin**) සහ තාවකාලික මුරපදයක්. පළමු පිවිසුමේදී ඔවුන් තමන්ගේම මුරපදයක් තෝරා ගනී.',
-          ),
           t(
             'Forgot password: open the user and set a new temporary password.',
             'මුරපදය අමතක වූ විට: පරිශීලකයා විවෘත කර නව තාවකාලික මුරපදයක් සකසන්න.',
@@ -864,13 +896,17 @@ export const GUIDE_SECTIONS = [
             'When someone leaves, untick **Account active**. Their past sales are kept.',
             'කෙනෙකු සේවයෙන් ඉවත් වූ විට **Account active** ඉවත් කරන්න. ඔවුන්ගේ පෙර විකුණුම් ආරක්ෂා වේ.',
           ),
+          t(
+            'A role that is given to someone cannot be deleted. Move those users to another role first.',
+            'කෙනෙකුට දී ඇති භූමිකාවක් මැකිය නොහැක. පළමුව එම පරිශීලකයින් වෙනත් භූමිකාවකට මාරු කරන්න.',
+          ),
         ],
       },
       {
-        type: 'note',
+        type: 'warning',
         text: t(
-          'Cashiers never see buying prices, profit, reports or settings.',
-          'අයකැමියන්ට මිලදී ගැනීමේ මිල, ලාභය, වාර්තා හෝ සැකසුම් කිසිවිටෙක නොපෙනේ.',
+          'Reports, Day end, Users and roles, Activity log, Settings and backups, and profit on sales are always for admins only. They cannot be given to a role. **Add & edit items** and **Receive stock** show buying prices, so give them only to people you trust.',
+          'Reports, Day end, Users and roles, Activity log, Settings සහ backups, සහ විකුණුම් ලාභය සැමවිටම පරිපාලකයින්ට පමණි. ඒවා භූමිකාවකට දිය නොහැක. **Add & edit items** සහ **Receive stock** මිලදී ගැනීමේ මිල පෙන්වන බැවින්, ඒවා විශ්වාසවන්ත අයට පමණක් දෙන්න.',
         ),
       },
     ],

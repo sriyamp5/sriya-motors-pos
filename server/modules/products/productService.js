@@ -3,7 +3,8 @@ import { notFound, conflict } from '../../core/errors.js';
 import { camelize, camelizeAll, likeContains, offsetOf } from '../../core/sql.js';
 import { recordAudit } from '../audit/auditService.js';
 import { applyStockChange } from '../stock/stockLedger.js';
-import { ROLES, STOCK_MOVEMENT_TYPES } from '../../../shared/constants.js';
+import { STOCK_MOVEMENT_TYPES } from '../../../shared/constants.js';
+import { canSeeBuyingPrices } from '../../../shared/permissions.js';
 import { fromCents, markupPercent, toCents } from '../../../shared/money.js';
 
 const PRODUCT_SELECT = `
@@ -20,11 +21,14 @@ const PRODUCT_SELECT = `
     JOIN categories c ON c.id = p.category_id
     LEFT JOIN brands b ON b.id = p.brand_id`;
 
-/** Cost and margin are business-sensitive; cashiers only see selling prices. */
-export function presentProduct(row, role) {
+/**
+ * Cost and margin are business-sensitive. Only admins and staff whose role needs
+ * buying prices (adding items, receiving stock) see them; others see selling prices.
+ */
+export function presentProduct(row, user) {
   const product = camelize(row);
   product.isLowStock = product.stockQty <= product.reorderLevel;
-  if (role === ROLES.ADMIN) {
+  if (canSeeBuyingPrices(user)) {
     product.markupPercent = markupPercent(product.costPrice, product.sellingPrice);
     product.supplierDiscountAmount = fromCents(toCents(product.supplierPrice) - toCents(product.costPrice));
   } else {
@@ -50,7 +54,7 @@ const SORTS = {
   priceDesc: 'p.selling_price DESC',
 };
 
-export async function listProducts(filters, role) {
+export async function listProducts(filters, user) {
   const { search, page, pageSize, includeInactive, categoryId, brandId, vehicleModelId, makeId, stock, sort } = filters;
   const where = [includeInactive ? '1 = 1' : 'p.is_active = 1'];
   const params = [];
@@ -94,7 +98,7 @@ export async function listProducts(filters, role) {
   );
 
   return {
-    items: rows.map((r) => presentProduct(r, role)),
+    items: rows.map((r) => presentProduct(r, user)),
     total,
     page,
     pageSize,
@@ -107,7 +111,7 @@ export async function listProducts(filters, role) {
  * then the internal item code and the part number, so a cashier can also type
  * those when a barcode label is damaged.
  */
-export async function findByCode(code, role) {
+export async function findByCode(code, user) {
   const rows = await query(
     `${PRODUCT_SELECT}
       WHERE p.is_active = 1 AND (p.barcode = ? OR p.item_code = ? OR p.part_number = ?)
@@ -116,7 +120,7 @@ export async function findByCode(code, role) {
     [code, code, code, code, code],
   );
   if (rows.length === 0) return { product: null, matches: 0 };
-  return { product: presentProduct(rows[0], role), matches: rows.length };
+  return { product: presentProduct(rows[0], user), matches: rows.length };
 }
 
 async function loadFitments(productId) {
@@ -133,10 +137,10 @@ async function loadFitments(productId) {
   );
 }
 
-export async function getProduct(id, role) {
+export async function getProduct(id, user) {
   const row = await queryOne(`${PRODUCT_SELECT} WHERE p.id = ?`, [id]);
   if (!row) throw notFound('Item');
-  const product = presentProduct(row, role);
+  const product = presentProduct(row, user);
   product.fitments = await loadFitments(id);
   return product;
 }
@@ -203,13 +207,15 @@ export async function createProduct(actor, data) {
           costPrice: data.costPrice,
           supplierPrice: data.supplierPrice,
           supplierDiscountPercent: data.supplierDiscountPercent,
-          sellingPrice: data.sellingPrice, openingStock: data.openingStock },
+          sellingPrice: data.sellingPrice,
+          openingStock: data.openingStock,
+        },
       },
       tx,
     );
     return id;
   });
-  return getProduct(productId, actor.role);
+  return getProduct(productId, actor);
 }
 
 export async function updateProduct(actor, id, data) {
@@ -251,11 +257,11 @@ export async function updateProduct(actor, id, data) {
       tx,
     );
   });
-  return getProduct(id, actor.role);
+  return getProduct(id, actor);
 }
 
 export async function setProductActive(actor, id, isActive) {
-  const product = await getProduct(id, actor.role);
+  const product = await getProduct(id, actor);
   await query('UPDATE products SET is_active = ? WHERE id = ?', [isActive, id]);
   await recordAudit({
     userId: actor.id,
@@ -264,7 +270,7 @@ export async function setProductActive(actor, id, isActive) {
     entityId: id,
     summary: `${isActive ? 'Activated' : 'Deactivated'} item "${product.name}"`,
   });
-  return getProduct(id, actor.role);
+  return getProduct(id, actor);
 }
 
 /** Items with sales or purchase history are kept for reporting; they can only be deactivated. */
